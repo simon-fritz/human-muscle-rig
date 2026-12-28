@@ -109,8 +109,8 @@ function fixedBy(held: Held[], soft: Set<string>): M3 {
  * where it lands in the time between under gravity alone, and the turn on the root goes from the one to the other at
  * a steady rate (`roots` in pipeline/anchors.py).
  *
- * `props`: of the clip's setup, where rings move between keys: a hand on one is held where the ring is in each frame
- * (engine/rings.ts `ringTargets`).
+ * `props`: of the clip's setup: the face of a box ends where the box does, and a hand on a ring that moves between keys
+ * is held where the ring is in each frame (engine/rings.ts `ringTargets`).
  *
  * A frame at a time, for a caller that shares the work out (the viewer, between the page's frames).
  *
@@ -177,7 +177,7 @@ function* heldFrames(
     const at = timeline.filter((h) => h.time === time);
     for (const { hold } of at.length ? at : [latest(timeline, time)!]) {
       const f = Math.round(time * fps);
-      begins.set(f, [...(begins.get(f) ?? []), { hold: holds.targets(hold), reach: now }]);
+      begins.set(f, [...(begins.get(f) ?? []), { hold: holds.targets(hold, props), reach: now }]);
     }
   }
   const rig = holds.rig;

@@ -231,7 +231,7 @@ Releases follow SemVer on the metadata: a major version may rename structures or
 | [Shapes of the limbs](integration/shapes.md) | what keeps the muscles of a bent limb in form | an app that poses at runtime |
 | [Motion files](integration/motion-files.md) | the format, its Swift types | authors of poses; an app that reads them |
 | [Bake and check](integration/baking-and-checks.md) | the command, its output, contact, stance and balance | authors of poses |
-| [Limits of a pose](integration/limits.md) | rules between joints, contact, where the surface fails | an app whose users pose the figure |
+| [Limits of a pose](integration/limits.md) | rules between joints, contact | an app whose users pose the figure |
 | [Equipment and holds](integration/equipment.md) | setups, anchors, holds, rings, bands | an app that shows equipment |
 | [How a prop looks](integration/prop-looks.md) | materials, edges, the grain of foam | an app that draws props itself |
 | [Keeping a figure on its holds](integration/placing.md) | the solver, step by step | a port of the pose rules |

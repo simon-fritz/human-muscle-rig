@@ -82,20 +82,20 @@ uv run pytest
 <details>
 <summary>More commands</summary>
 
-- Unchanged stages are reused; `--fresh` redoes everything (`all --fresh --body both`: for both bodies, hers from what his has just made). A stage runs again when code it ran, a file it read or what made a model it took changed: an edit of comments or formatting, to a function that ran nowhere or to a constant that nothing it ran uses leaves it (`build/kept/`, [ADR 4.5](docs/adr/04.5-pipeline.md)). With nothing changed, `all` takes its build, renders and checks as the last run left them and prints that run's results.
+- Unchanged stages are reused; `--fresh` redoes everything (`all --fresh --body both`: for both bodies, hers from what his has just made). A stage runs again when code it ran, a file it read or what made a model it took changed: an edit of comments or formatting, to a function that ran nowhere or to a constant that nothing it ran uses leaves it (`build/kept/`, [ADR 4.5](docs/adr/04.5-kept-results-and-repeatable-builds.md)). With nothing changed, `all` takes its build, renders and checks as the last run left them and prints that run's results.
 - `status` (`--body female`, `--json`) reports which stages and kept results are fresh or stale without modifying files.
 - Fast iteration: `all --no-runtime` skips web/RealityKit checks; `verify --only <filters>` runs only matching checks (`--list` shows cached/stale status; `--no-record` skips `build/verify/values.json`).
 - Tests in parallel on any platform: `uv run python -m pipeline test` (every file, or those named, several at a time).
-- How the muscles of the limbs come to rest as they bend: `uv run python -m pipeline tissue` works it out region by region, for hours, and fits skin weights and shapes to it. A build takes what it left in `rig/tissue/` and needs none of this ([ADR 46](docs/adr/46-regional-muscle-mechanics.md#run-it)).
+- How the muscles of the limbs come to rest as they bend: `uv run python -m pipeline tissue` works it out region by region, for hours, and fits skin weights and shapes to it. A build takes what it left in `rig/tissue/` and needs none of this ([how](docs/muscle-mechanics.md#run-it)).
 - Blender's reference renders and its import check run only with `--blender`.
 - Single stages: `geometry`, `build`, `render`, `verify`. `preview --only <ids>` renders chosen structures on the bones.
-- `dist/` and `dist-female/` hold the last release, the files an app pins by their checksums: a build leaves them alone, and a release moves the files it verified from `unreleased/` there ([ADR 4.4](docs/adr/04.4-deliverables.md)).
-- `--body female` works on the female body on any stage ([ADR 43](docs/adr/43-female-body-derived-from-the-male.md)); `motion` carries a file to her first, and `carry` writes the carried file alone.
+- `dist/` and `dist-female/` hold the last release, the files an app pins by their checksums: a build leaves them alone, and a release moves the files it verified from `unreleased/` there ([ADR 4.4](docs/adr/04.4-a-release-is-a-contract.md)).
+- `--body female` works on the female body on any stage ([ADR 43](docs/adr/43-female-body-from-the-male.md)); `motion` carries a file to her first, and `carry` writes the carried file alone.
 - `--jobs N` sets the number of workers. A second run waits for the first.
 - The longest steps of the checks and of the build run in C code that the machine's compiler (`cc`) makes once, or without one in NumPy and SciPy, which take two to four times as long, with the same results. On Windows an NVIDIA card casts the rays where there is one, on a Mac the graphics card draws Blender's renders and the viewer's pictures; `PIPELINE_GPU=0` leaves both to the processor.
 - A run ends with the wall time, CPU time and peak memory of its steps and checks (those of a second or more; all of them in `build/timing/<stage>.json`).
-- `record` makes the values of the last run the record, after a change that moves them on purpose ([ADR 36](docs/adr/36-limits-by-what-shows.md)).
-- Viewer: `pnpm check`, `pnpm test`; `pnpm viewer:build` builds it with the release in `dist/`, which `node tools/last-release.mjs` fetches; `pnpm viewer:publish` has GitHub put the viewer on `main` online with that release ([Hosting](docs/adr/viewer-hosting.md)). In the viewer, `?` on the figure lists what the mouse and every key do.
+- `record` makes the values of the last run the record, after a change that moves them on purpose ([ADR 36](docs/adr/36-limits-follow-what-shows.md)).
+- Viewer: `pnpm check`, `pnpm test`; `pnpm viewer:build` builds it with the release in `dist/`, which `node tools/last-release.mjs` fetches; `pnpm viewer:publish` has GitHub put the viewer on `main` online with that release ([Hosting](docs/adr/56-viewer-hosting.md)). In the viewer, `?` on the figure lists what the mouse and every key do.
 - The README's pictures and the repository's social preview (`docs/img/social-preview.jpg`): `pnpm readme:pictures` makes them again from the built model.
 
 </details>
@@ -175,7 +175,7 @@ flowchart LR
     realitykit --> sheet
 ```
 
-Design and decisions: [docs/adr/README.md](docs/adr/README.md); the viewer's interface: [docs/adr/README.md](docs/adr/README.md#the-viewer); changes: [CHANGELOG.md](CHANGELOG.md).
+Decisions: [docs/adr](docs/adr/README.md); changes: [CHANGELOG.md](CHANGELOG.md), and [in pictures](docs/progress/README.md); taking part: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence and attribution
 

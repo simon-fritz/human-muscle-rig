@@ -1,4 +1,4 @@
-"""The viewer's visual rules that reading its source can hold (docs/adr/viewer-visual-rules.md): no transition and no
+"""The viewer's visual rules that reading its source can hold (ADR 47): no transition and no
 animation in its styles and components but the ribs of a wait's bar, and the stylesheets' colours and the three sizes of
 type are the custom properties."""
 

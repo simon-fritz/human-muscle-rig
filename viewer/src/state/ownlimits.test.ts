@@ -13,7 +13,8 @@ describe.skipIf(!meta?.jointRules)("the own pose within what a body can take", (
     throw new Error("no hold rests on the skin here");
   };
   const posed = (angles: Angles) => {
-    const own = new OwnPose(rig, meta!, new Holds(meta!, rig, none), { show() {}, lowest: () => 0, record() {} });
+    const figure = { show() {}, lowest: () => 0, record() {}, props: () => [] };
+    const own = new OwnPose(rig, meta!, new Holds(meta!, rig, none), figure);
     own.start(angles, [0, 0, 0]);
     return own;
   };

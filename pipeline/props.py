@@ -46,6 +46,7 @@ class Target(NamedTuple):
     point: np.ndarray  # a point of it, metres
     direction: np.ndarray | None = None  # unit axis of the line, unit normal of the plane
     tilt: float | None = None  # on a ring: degrees it leans off its strap (ADR 40); None elsewhere
+    half: np.ndarray | None = None  # of a box's face: half the extent of the box; None elsewhere
 
     @property
     def fixes(self):
@@ -58,6 +59,12 @@ class Target(NamedTuple):
     def miss(self, P):
         """Metres by which the point P is off the target."""
         return float(np.linalg.norm(self.fixes @ (np.asarray(P, float) - self.point)))
+
+    def over(self, P):
+        """Which of the points P (n, 3) lie over the face of a box, not beyond its edges; all where there are none."""
+        if self.half is None:
+            return np.ones(len(P), bool)
+        return (np.abs(P - self.point) <= self.half)[:, np.abs(self.direction) < 0.5].all(axis=1)
 
 
 @dataclass(frozen=True)
@@ -186,7 +193,7 @@ class Prop:
             raise ValueError(f"{self.id} has no face {face!r}; a box has {', '.join(FACES)}")
         axis, sign = FACES[face or "top"]
         normal = sign * np.eye(3)[axis]
-        return Target("plane", centre + normal * self.half[axis], normal)
+        return Target("plane", centre + normal * self.half[axis], normal, half=self.half)
 
     def carries(self, target, P, margin=0.0):
         """Whether a point held on `target` lies on the prop itself, not on the line or plane beyond its end."""

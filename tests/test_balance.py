@@ -8,7 +8,7 @@ import yaml
 
 from pipeline import anchors, bake, balance, check_run, masses, motionfile, placing, pose, verify
 from pipeline.paths import DIST, RIG
-from tests.baked import DATA, failed, held, judged, motion_of, quiet
+from tests.baked import DATA, failed, held, judged, motion_of, quiet, turned_by
 
 # ---- the polygon
 
@@ -47,11 +47,19 @@ BAR = np.array([[-0.2, 0.0], [0.2, 0.0]])  # two hands on a bar along x, seen fr
         ((0.5, 0.7), 0.3, (0.0, 1.0)),  # a support with area as before, and the way out nearest the point
         ((1.5, 0.5), -0.5, (1.0, 0.0)),
         ((0.9, 0.2), 0.1, (1.0, 0.0)),
+        ((1.3, 1.4), -0.5, (0.6, 0.8)),  # beyond a corner: off the corner, not off the line of an edge
     ],
 )
 def test_a_support_with_area_says_how_far_inside_and_the_way_out(point, inside, way):
     d, out = balance.within(SQUARE, np.array(point))
     assert d == pytest.approx(inside) and np.allclose(out, way)
+
+
+def test_a_long_thin_support_reads_beyond_its_end_as_the_line_it_nearly_is():
+    thin = np.array([[-0.2, -0.005], [0.2, -0.005], [0.2, 0.005], [-0.2, 0.005]])
+    for p in np.array([[0.3, 0.1], [0.25, -0.3], [-0.5, 0.02]]):
+        (d, out), (line, along) = balance.within(thin, p), balance.within(BAR, p)
+        assert abs(d - line) < 0.0051 and out @ along > 0.99, p
 
 
 def test_two_hands_on_a_bar_carry_on_the_line_between_them_and_one_hand_at_its_point():
@@ -492,5 +500,8 @@ def test_a_body_lying_on_a_box_is_carried_by_what_lies_on_it_and_not_by_what_lie
     assert "towards the feet" in results["balance"]["detail"]
     on = balance.KINDS[0]
     assert inside(models, right, "on_the_back_leg_over_the_end", kind=on)[0] > 0.05  # 76.2 mm inside
+    at_rest, _ = right.placed["at_rest_leg_over_the_end"]  # on its back too, and not rolled off onto the leg
+    assert turned_by(pose.qmat(at_rest[0]), pose.qmat(right.placed["on_the_back_leg_over_the_end"][0][0])) < 5
+    assert inside(models, right, "at_rest_leg_over_the_end", kind=on)[0] > 0.05
     # 179.3 mm off: the hips over nothing hold nothing
     assert inside(models, wrong, "on_the_back_hips_over_the_end", kind=on)[0] < -0.1

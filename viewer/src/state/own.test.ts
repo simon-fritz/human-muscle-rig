@@ -21,6 +21,7 @@ describe.skipIf(!meta || !examples || !surfaces)("the own pose", () => {
       show: (angles, root) => (shown = { angles, root, times: shown.times + 1 }),
       lowest: () => lowest(shown.angles, shown.root),
       record: () => {},
+      props: () => [],
     });
     return { o, shown: () => shown };
   };

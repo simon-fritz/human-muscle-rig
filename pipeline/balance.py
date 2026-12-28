@@ -20,7 +20,9 @@ from . import anchors, masses, pose, props
 
 TOUCH = 0.01  # a point of the body this near the floor touches it, as in the check "stance"
 STAND = 0.005  # a body with a point this near the floor rests on it: the 5 mm an anchor may miss it by (stance)
+# more than a squat of two poses has halfway (0.4 mm), less than standing on heel and ball has (11.5 mm)
 MARGIN = 0.01  # metres the centre of mass lies inside the support at least (ADR 20)
+# a support on straight arms looks right 75 mm off, and plainly behind the bar at 100 mm
 HELD = 0.075  # metres it may lie outside the support where a bar or ring holds the figure (ADR 41)
 STILL = np.zeros(3)  # no acceleration, no change of angular momentum: a body at rest
 KINDS = ("on surfaces", "on a bar or ring")  # what holds a judged frame: the floor, a box or a wall alone, or more
@@ -67,9 +69,9 @@ class Base:
         return corners, np.column_stack([edge[:, 1], -edge[:, 0]]) / np.linalg.norm(edge, axis=1)[:, None]
 
     def within(self, p):
-        """(how far p lies inside the support, the direction from it out of the support nearest p). A support without
-        area (the line between two hands, the point under one) holds nothing inside it: p lies outside by its distance
-        from it."""
+        """(how far p lies inside the support, the direction from it out of the support nearest p); outside, minus its
+        distance from it. A support without area (the line between two hands, the point under one) holds nothing inside
+        it."""
         if self.boundless:
             return np.inf, None
         points = self.points
@@ -82,14 +84,18 @@ class Base:
         if self._edges:
             corners, out = self._edges
             side = ((corners - p) * out).sum(axis=1)
-            return float(side.min()), out[np.argmin(side)]
-        # the nearest point of the segment between the two points furthest apart (or of the one point)
-        a = points[np.argmin(points @ (points[-1] - points[0]))] if len(points) > 1 else points[0]
-        b = points[np.argmax(((points - a) ** 2).sum(axis=1))]
-        t = float(np.clip((p - a) @ (b - a) / max((b - a) @ (b - a), 1e-18), 0.0, 1.0))
-        off = p - (a + t * (b - a))
-        d = float(np.linalg.norm(off))
-        return -d, off / d if d > 0 else None
+            if side.min() >= 0:
+                return float(side.min()), out[np.argmin(side)]
+            a, b = corners, np.roll(corners, -1, axis=0)
+        else:  # the segment between the two points furthest apart (or the one point)
+            a = points[[np.argmin(points @ (points[-1] - points[0]))]] if len(points) > 1 else points[:1]
+            b = points[[np.argmax(((points - a) ** 2).sum(axis=1))]]
+        along = b - a
+        t = np.clip(((p - a) * along).sum(axis=1) / np.maximum((along**2).sum(axis=1), 1e-18), 0.0, 1.0)
+        off = p - (a + t[:, None] * along)
+        far = np.linalg.norm(off, axis=1)
+        k = np.argmin(far)
+        return -float(far[k]), off[k] / far[k] if far[k] > 0 else None
 
 
 def within(points, p, across=(), ways=()):
@@ -167,10 +173,10 @@ def holding(skeleton, layers, world, held, setup):
                 level = target.kind == "line" and abs(target.direction[1]) < 1e-9
                 bars.append((point, target.point[1] if level else point[1]))
         elif prop.kind == "box":
-            point = anchor.at(skeleton, layers, world, target)
+            point = anchor.rested(skeleton, layers, world, target)
             P = anchor.surface(skeleton, layers, world) if anchor.region else point[None]
             P = P[(P - point) @ target.direction < TOUCH]
-            P = P[((np.abs(P - prop.at) - prop.half)[:, np.abs(target.direction) < 0.5] <= 0).all(axis=1)]
+            P = P[target.over(P)]
             places.extend(P if len(P) else [point])
             if abs(target.direction[1]) < 1e-9:  # a wall or an upright: it pushes the body off along its normal
                 upright.append((point, target.direction[[0, 2]]))
@@ -355,7 +361,7 @@ def judge(
         if where in keys and not hold:  # alone, the floor rule sets it down anyhow: push_up_top stood on its toes
             counts["keys of clips without a hold of their own"] += 1
         else:
-            held = anchors.pose_frame(hold, named).targets
+            held = anchors.pose_frame(hold, named, setups.get(setup)).targets
             one(ex_least, where, pose.world_matrices(sk, q, root), held, setups.get(setup, {}))
         if per_example is not None:
             per_example[where] = ex_least

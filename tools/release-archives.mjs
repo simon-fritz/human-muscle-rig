@@ -1,5 +1,5 @@
 // Makes what is attached to a release on GitHub, all of it and under its names there: the archives and the files that are
-// attached one by one (tools/archives.mjs, docs/adr/04.4-deliverables.md).
+// attached one by one (tools/archives.mjs, ADR 4.4).
 // Usage: node tools/release-archives.mjs <folder> [--unreleased]   (needs zip)
 //   <folder>       where they go, made if it is not there
 //   --unreleased   from unreleased/, to try it; else from dist/ and dist-<body>/, where a release lies

@@ -1,4 +1,4 @@
-# Show-through patches (ADR 13.3, 13.5): where a deep structure lies under the surface of another, the
+# Show-through patches (ADR 13.5): where a deep structure lies under the surface of another, the
 # covering faces take a cell of their own, so that the deep structure's highlight or role shows there.
 #
 # deep      structures shown through the coverings, highlighted or with a role.
@@ -14,7 +14,8 @@
 # least half; spots under patches.MIN_AREA take the cell around them (ADR 19). Where the regions of two entries
 # meet on a covering, its faces take a shared cell if an entry `joins` the two there (named by their first deep
 # structure; deep, depth and variants are theirs), else the first entry in the file. A pair the rays find but this
-# file does not list is not drawn; patches.unlisted names it.
+# file does not list is not drawn; patches.unlisted names it. Left out on purpose: subscapularis (it would show off its
+# place), the deep muscles of the forearm (their groups light up anyway), quadratus lumborum, popliteus.
 
 patches:
   - deep: [iliacus, psoas_major]
@@ -80,6 +81,7 @@ patches:
     variants: [full, lite]
     covering:
       - {structure: trapezius_upper, cell: 370}
+  # after rhomboids and splenius, which lie on it: the first entry wins
   - deep: [erector_spinae, deep_spinal_muscles]
     depth_mm: 40
     variants: [full, lite]

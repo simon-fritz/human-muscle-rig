@@ -25,7 +25,7 @@ poses:
     thigh: {flexion: 110}
     shin: {flexion: 110}
   hang_tuck:                        # hanging, hips 125, knees 130: flipped over a pose's 1.2 % then. With the knees at 145
-    base: hang_let_go               # 0.15 to 0.21 % of the rays see through, by how the body tilts (ADR 14)
+    base: hang_let_go               # 0.15 to 0.21 % of the rays see through, by how the body tilts
     root: {flexion: 6.2}
     thigh: {flexion: 125}
     shin: {flexion: 130}

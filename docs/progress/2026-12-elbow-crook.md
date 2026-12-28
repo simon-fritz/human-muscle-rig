@@ -1,6 +1,6 @@
 # The crook of the elbow
 
-In a bent elbow bone showed between the biceps and the muscles of the forearm: each of these followed the elbow at a rate of its own, so they folded over themselves and parted. Now they share the bend by where they lie round the hinge, and the crook stays closed ([ADR 10](../adr/10-equipment-and-anchoring.md)).
+In a bent elbow bone showed between the biceps and the muscles of the forearm: each of these followed the elbow at a rate of its own, so they folded over themselves and parted. Now they share the bend by where they lie round the hinge, and the crook stays closed ([pull request 10](https://github.com/robin38n/human-muscle-rig/pull/10)).
 
 | Him / her | 1.2.0 | Since |
 |---|---|---|

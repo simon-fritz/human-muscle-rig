@@ -1,7 +1,13 @@
-# 26. Clips made in the viewer
+# 26. A clip made in the viewer is an ordinary motion file
 
-- **Rules** (interface in [viewer-tabs.md](viewer-tabs.md)): "New clip" or "Edit clip" in the Clips tab; keys are own poses at times to 0.01 s, marked `pass`, reordered or removed; a key's pose is made for the clip (`<clip>_1`, …, every joint to 0.01°) unless taken over unchanged from a key; holds (pins included) and `reach` sit on the keys, the poses carry none; a key's row shows its pose kept by the clip's holds at its time (`Holds.keep`); after every change the clip is played by `playClip`; "Save file" writes clip and poses into the open file or `<clip>.motion.json`; the debug state records `making`.
-- **Letting go:** the chosen key has rows "Lets go" with a switch for each place it holds on something ([viewer-tabs.md](viewer-tabs.md)); what the format refuses ([ADR 33](33-travelling-clips-and-closed-loops.md): the last key and a place not held; [ADR 37](37-pinned-starts-let-go-and-flight-in-clips.md): a flight that comes down on pins alone or ends in no hold) is refused in the clip maker before the clip fails, the last two with the runtime's reason; letting go of all a key holds is allowed ([ADR 37](37-pinned-starts-let-go-and-flight-in-clips.md)). What a key holds is read from the clip as played, before its own letting go, and the own pose a key goes to holds all of it, so that putting it back keeps the key valid.
-- A clip made in the viewer is judged as any file is (a half squat as a frame of two keys fails balance, [ADR 20](20-balance.md)).
-- **Known limit:** where a leg reaches with its knee within about 0.1° of straight, the feet barely set its bend, and the runtime and the pipeline stop up to 0.019° apart on the shin (4 µm at the root); it is the reach solve's, in both.
-- **Open:** `hop`, `lift` and `checkAt` are kept, not set; setups are not made in the viewer; a key's pose takes the clip's name.
+Accepted 2026-11-25
+
+A user should be able to make a movement by posing the figure, and use the result outside the viewer.
+
+**Decision.**
+- A clip made in the viewer is an ordinary motion file: keys at times, each with a pose, what it holds and which limbs reach. It is played by the reference runtime and judged as any file is.
+- What the format refuses, the clip maker refuses at once and says why.
+- What the clip maker cannot set in an opened clip, it keeps.
+- Muscle effort worked out for a movement is dropped when its keys change.
+
+**Consequences.** A new option of the format does not need a control in the viewer, but editing a clip must not lose it.

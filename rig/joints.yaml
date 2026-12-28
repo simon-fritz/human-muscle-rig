@@ -55,7 +55,7 @@ joints:
   # With a raised arm the girdle moves as a chain of two joints, as it does in a body: at the breastbone
   # collarbone and blade turn together, at the acromion the blade turns on the collarbone. One turn about one
   # axis each, in step (`shoulder_rhythm` under `drivers`), brings both bones where bone pins found them
-  # (docs/adr/09-shoulder-weights-and-body.md).
+  # (ADR 9).
   - name: girdle
     side: paired
     parent: spine_05

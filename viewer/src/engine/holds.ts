@@ -7,7 +7,7 @@ import { type M3, EYE, RCOND, ZERO, add, apply, crossing, decompose, lstsq, mul,
 import { type Limb, type Off, type Rows, Limbs, offOf, steps, subtree, trouble } from "./limbs";
 import { rolled } from "./lying";
 import { type Segment, centreOfMass, segmentsOf } from "./mass";
-import type { Anchor as Place, AnchorSpec, Hold, Meta, Vec3 } from "./meta";
+import type { Anchor as Place, AnchorSpec, Hold, Meta, PropSpec, Vec3 } from "./meta";
 import { type Angles, type Rig, jointsNamed } from "./rig";
 
 type World = ReturnType<Rig["world"]>;
@@ -40,6 +40,7 @@ export interface Target {
   fixes: M3; // projector onto the directions in which the target holds a point
   prop?: string; // the prop of the setup (or `floor`) it comes from; none for a pin kept at its place
   tilt?: number; // on a ring: degrees it leans off its strap (engine/rings.ts)
+  half?: Vec3; // of a box's face: half the extent of the box
 }
 
 export interface Held {
@@ -103,6 +104,13 @@ export function toTarget(
   return { kind, point, direction, fixes, ...(prop && { prop }) };
 }
 
+/** Half the extent of a box of this size. */
+export const halfOf = (size: Vec3) => size.map((s) => s / 2) as Vec3;
+
+/** Whether a point at x and z lies over the level face of a box that `target` is on; always on the floor. */
+export const liesOver = ({ point, half }: Target, x: number, z: number) =>
+  !half || (Math.abs(x - point.x) <= half[0] && Math.abs(z - point.z) <= half[2]);
+
 /** Local rotations with the root's turned by `turn`, applied on top of it. */
 export function turned(q: THREE.Quaternion[], turn: THREE.Quaternion): THREE.Quaternion[] {
   if (turn.equals(IDENTITY)) return q;
@@ -153,9 +161,10 @@ export class Holds {
 
   /**
    * The anchors and targets of a hold as the metadata gives it (or as the debug state keeps one). A place held on
-   * another of the same body (`body`) moves nothing and is left out.
+   * another of the same body (`body`) moves nothing and is left out. `props`: of the setup, from which the face of a
+   * box has its extent.
    */
-  targets(hold: Hold | SavedHold): Targets {
+  targets(hold: Hold | SavedHold, props: PropSpec[] = []): Targets {
     return Object.entries(hold).flatMap(([name, entry]): Targets => {
       const anchor = this.anchors.get(name);
       if (!anchor) throw new Error(`no anchor ${name}`);
@@ -165,6 +174,8 @@ export class Holds {
       const point = new THREE.Vector3(...entry.point);
       const target = toTarget(entry.kind, point, direction && new THREE.Vector3(...direction), entry.prop);
       if (entry.kind === "point" && entry.tilt !== undefined) target.tilt = entry.tilt;
+      const box = entry.kind === "plane" && props.find((p) => p.id === entry.prop);
+      if (box && box.kind === "box") target.half = halfOf(box.size);
       return [{ anchor, target }];
     });
   }
@@ -273,15 +284,19 @@ export class Holds {
   /**
    * Where a figure lying on the level plane of `target` with the surface of `anchor` comes to rest, as a body settles
    * (`rolled`). The root stays above `near`, at the height that keeps the lowest vertex on the plane. Worked out from
-   * the frame's own tilt, never from the frame before, so a pose rests alike in every frame.
+   * the frame's own tilt, never from the frame before, so a pose rests alike in every frame. On a box what lies over it
+   * as the figure is set down carries it: a leg beyond its end hangs.
    */
   rest(q: THREE.Quaternion[], { anchor, target }: Held, near: Vec3 = [0, 0, 0]): Placement {
     if (!this.#surface) throw new Error(`anchor ${anchor.name} rests with its surface, and no surface was given`);
     const world = this.rig.world(q, near);
-    const flat: number[] = [];
-    posed(this.#surface(anchor.name), this.rig, world, (_, x, y, z) => flat.push(x, y, z));
+    const [flat, over]: number[][] = [[], []];
+    posed(this.#surface(anchor.name), this.rig, world, (_, x, y, z) => {
+      flat.push(x, y, z);
+      if (liesOver(target, x, z)) over.push(x, y, z);
+    });
     const c = centreOfMass(this.segments, world);
-    const { R, T } = rolled(Float64Array.from(flat), c, target.point.y);
+    const { R, T } = rolled(Float64Array.from(over.length ? over : flat), c, target.point.y);
     const o = world.position[0]; // the root joint where the figure was set down
     const moved = o.clone().applyMatrix3(R).add(T).sub(o);
     const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().setFromMatrix3(R));
@@ -293,10 +308,17 @@ export class Holds {
    * upper arm joints) bent to their held feet and hands (`settle` in the pipeline). A pin holds nothing here. Placed by
    * gravity (`plumb`), it then turns as a whole about the axis its hold leaves free until its centre of mass lies in
    * the upright plane through it (`plumb` in the pipeline). Throws where a limb cannot reach, or where the hold leaves
-   * no such axis for `plumb`.
+   * no such axis for `plumb`. `props`: of its setup.
    */
-  pose(q: THREE.Quaternion[], hold: Hold, lift = 0, reach: string[] = [], plumb = false): Placement {
-    const fixed = this.targets(hold).filter((h): h is Held => h.target !== "pin");
+  pose(
+    q: THREE.Quaternion[],
+    hold: Hold,
+    lift = 0,
+    reach: string[] = [],
+    plumb = false,
+    props: PropSpec[] = [],
+  ): Placement {
+    const fixed = this.targets(hold, props).filter((h): h is Held => h.target !== "pin");
     const placed = this.placement(q, fixed, { lift, soft: this.limbs.heldBy(reach, fixed) });
     const legs = this.limbs.legs(reach, fixed, this.rig.world(turned(q, placed.turn), placed.root), fixed);
     const out = legs.length ? this.settled(q, placed.turn, placed.root, fixed, legs) : placed;
@@ -672,13 +694,20 @@ export function placesOf(rig: Rig, meta: Meta, specs: Record<string, AnchorSpec>
 
 /**
  * The part of a surface that lies within `margin` metres of its lowest point along -direction in this pose:
- * all that can come to rest on the plane in poses near it, for a quick look ahead.
+ * all that can come to rest on the plane in poses near it, for a quick look ahead. `over`: which points can at all.
  */
-export function nearPlane(skin: Skin, rig: Rig, world: World, direction: THREE.Vector3, margin: number): Skin {
+export function nearPlane(
+  skin: Skin,
+  rig: Rig,
+  world: World,
+  direction: THREE.Vector3,
+  margin: number,
+  over: (x: number, z: number) => boolean = () => true,
+): Skin {
   const along: number[] = [];
   let low = Infinity;
   posed(skin, rig, world, (i, x, y, z) => {
-    along[i] = x * direction.x + y * direction.y + z * direction.z;
+    along[i] = over(x, z) ? x * direction.x + y * direction.y + z * direction.z : Infinity;
     low = Math.min(low, along[i]);
   });
   const out = { positions: [] as number[], joints: [] as number[], weights: [] as number[] };

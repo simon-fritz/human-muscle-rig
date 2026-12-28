@@ -1,31 +1,19 @@
-# 11. Roles and stretch
+# 11. Which muscles work is given, what stretches is computed
 
-Muscles and tendons in roles, several at once: `drives`, `assists`, `holds` (the steps the research found defensible) and `stretched`. Which muscles work is the app's input; how far a pose stretches each, the base computes. The rules for apps are in [Roles and stretch](../integration/roles-and-stretch.md).
+Accepted 2026-11-15
 
-- **Roles** are a convention, not data: the app paints the cell (and in the normal view the `surface`) in the role's colour; one role per structure, the first of drives, assists, holds, stretched. Colours (`viewer/src/engine/roles.ts`): a deep orange, an amber, a clear yellow, and blue for stretched, found by searching sRGB for the set whose closest pair lies furthest apart in OKLab for full colour vision and both red-green colour blindnesses; a test keeps them apart from each other, the highlight red and the grey.
-- **Intensity** 0–1 runs in sRGB from a light colour to the role's own. The activation roles share one light colour (a pale lemon): they differ only in lightness for red-green colour blindness and the yellow lies by the bone colour, so no lighter colours of their own stay apart from bone and grey. So at one intensity a stronger role is darker, the roles meet at 0, and a weak driver can look like a strong assistant. A patch takes the strongest role of its structures, then its highest intensity ([ADR 13.2](13.2-patch-contract.md)).
-- **Attachments** are where a structure lies on bone at rest (`pipeline/stretch.py`). A table there drops bones that nine structures only lie on (contact cannot tell lying from attaching where bones glide or crowd), another looks further for the internal oblique's end on the tenth rib, without which a crunch lengthened it.
-- **Wrap:** the rule is in [The stretch of a pose](../integration/roles-and-stretch.md#the-stretch-of-a-pose). It is continuous because a rule that switches from the short way to the long way at once jumps (by up to 56 %; a wrist flexor stretched only at the top of a push-up), while the way via the side alone holds a path to its side where nothing holds it. The owner chose to make it continuous before any release fixed the ratios. Rejected: the joint's rotation added to a rest angle (wrist flexors shorten with the wrist bent back); a blend reaching further behind; the segment's nearest point as the side (a hinge carries it off the arc). Straight lines without a wrap lengthened the triceps only 2–4 % at a bent elbow.
-- **Relaxed length:** a structure counts as stretched against the longer of its lengths at rest and in `stand`, the figure at ease (`stretch.stretched`). The rest pose turns the forearms fully out, as nobody stands, so standing lengthens the supinator by 4 to 7 %. Against the rest pose alone it lit up in a figure that only stands, or not, by the mesh: attachments are found at the vertices of the simplified meshes, and over six draws of them it read 1.039 to 1.051. "Stretch" fails where standing lengthens a structure by more than 10 %, as a path on a wrong bone does. Rejected: a higher threshold for every structure, which hides the back leg's psoas in the front split; attachments placed evenly over the surfaces, by which the supinator lights up on every mesh (1.064 to 1.069).
-- **Threshold** `stretch.threshold` = 1.045 relaxed lengths, under the least a known stretch needs (1.051, the back leg's psoas in `front_split`).
-- **Known limits:** paths are lines, so a fan-shaped muscle is one line from the far end of its origin; a long structure stretches less as a whole than in its most stretched part (the erector spinae, sacrum to skull); rectus femoris stretches only with the knee bent; the source's biceps short head ends on the humerus, so the elbow does not stretch it; ratios compare a structure only with itself; a path ending near a joint's axis (flexor carpi radialis at the wrist) lands in the blend, and tendons held in a groove would need the way via the side, which the attachments cannot tell.
+An app must show which muscles an exercise works, how hard and when, and which ones a pose stretches.
 
-## What the example poses and clips use
+**Decision.**
+- Muscles have roles: drives, assists, holds, stretched. A figure shows several roles at once, a structure shows one.
+- The app says which muscles work, as a pose cannot tell. The example values are estimates, not measurements.
+- The stretch of a pose is computed from paths over the bones. A path bends round a joint without a jump in length.
+- A structure counts as stretched only when it is longer than at rest and longer than in a relaxed stance.
+- The effort over a clip is kept beside it in the motion file, and belongs to exactly that movement.
+- Role colours stay distinct, also with red-green colour blindness.
 
-`rig/usage.yaml`: example data, each muscle with its role (`drives`: moves the load or in a held pose carries it, `assists`, `holds`) and an intensity, how hard it works at its hardest by the estimate below; a stretch that no muscle has to work in has no entry. The numbers are the project's own and not measured. Rejected: intensities compiled from electromyography, which few studies give on one scale for several muscles, so that most came from the role alone and said nothing of when a muscle works.
+**Rejected.**
+- Intensities from electromyography: few studies give one scale for several muscles, and none says when one works.
+- Stretch measured against the rest pose alone: standing would already stretch a muscle.
 
-## How hard the muscles work over a clip
-
-One intensity a muscle for a whole clip shows which muscles work, not when. `effort` in a motion file says it for every tenth of a second, for the example clips of `rig/usage.yaml` (`rig/effort.yaml`) and the moves of `motion/`.
-
-- **An estimate from the movement,** made by this project outside the pipeline and kept as numbers: what the body's weight and acceleration ask of each joint, less what the floor, the equipment, bones and ligaments carry, shared among the muscles by the least sum of their cubed activations, on the male body (the figures move alike). `effort` says *when* a muscle works, `use` how hard at most.
-- **Where it is weak:** the shoulder blade rests on four points and a strut, so lower trapezius, rotator cuff and side deltoid are unsure, as are the wrist and the feet against a wall; biceps and abdominals come out too weak against chest and shoulder. A muscle it has nothing on goes with its neighbours. The large muscles agree with electromyography on their order.
-- **In the motion file, not in the metadata:** the metadata's `use` stays a number a muscle, which readers rely on; the examples' motion file says the rest in the form anybody's file has.
-- **It goes with the movement it was worked out from:** the build refuses an example whose clip has another length by now, and the viewer's clip maker drops it when a key changes.
-- **Colours:** at one moment a muscle at rest has to look at rest, so they start at almost the grey of the muscles, where the other intensities start at a light colour that stays apart from it.
-- Rejected: the metadata's intensity as a list, which breaks a reader that decodes one number; curves drawn by hand from descriptions, which nothing checks.
-
-## Checks of the roles and the stretch
-
-- **Roles visible** (`pipeline/checks/colour.py`): judged by hue, as light darkens and highlights whiten without moving it.
-- **Stretch** (`pipeline/checks/lengths.py`): bounds 0.25–2.5 catch a path looping round a joint or on a wrong bone.
+**Consequences.** Paths are lines, so wide and long muscles read less than their most stretched part.

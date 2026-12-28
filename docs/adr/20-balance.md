@@ -1,8 +1,18 @@
-# 20. Balance
+# 20. Whatever something holds is judged for balance
 
-- **Centre of mass** of segments (`pipeline/masses.py`, `rig/balance.yaml`): a port needs only the joints' rest positions. Chosen over filling the posed lighter surface (the full model's structures leave out the organs); the two agree within 11 mm on the horizontal when standing.
-- **Support:** the convex hull on the floor of every skin point within 1 cm of it ([ADR 28](28-skin-anchors-and-limb-on-limb-holds.md)).
-- **Judged:** every pose and frame resting on the floor alone, holds on the floor or pins included, lying on the trunk too ([ADR 34](34-lying-on-the-front-or-side.md)); a figure held by a prop by [ADR 41](41-balance-on-equipment-at-rest-and-moving.md)'s rule; not in the air or in a clip's flight ([ADR 37](37-pinned-starts-let-go-and-flight-in-clips.md)). A pose a clip of its file uses as a key, without a hold of its own, is judged in the clip, not alone. A clip's frame passes at rest, as it moves or as its momentum carries it ([ADR 41](41-balance-on-equipment-at-rest-and-moving.md)).
-- **Margin** 10 mm (`balance.MARGIN`): above a user's two-pose squat halfway (0.4 mm), below `stand` held by heel and ball (11.5 mm) and about half the examples' least (the planche's, 19 mm; the record holds each). It keeps a pose off the edge of its feet; it is not a promise of stability.
-- **Deep lunge** stands on the flat front foot and the ball of the back one, the back knee just over the floor: feet one before the other make the support a sliver, over which the hips have to stand.
-- **Known limits:** people of mean build, a man's segments on the male figure and a woman's on the female one ([ADR 43](43-female-body-derived-from-the-male.md)); the skin's support, not a shoe's; an unheld pose with a foot more than 1 cm up is judged on the other.
+Accepted 2026-11-25
+
+A pose can look right although no body could hold it. The pipeline, and an app that ports it, must find that from the data.
+
+**Decision.**
+- The centre of mass is the weighted mean of body segments. Their masses and centres come from published tables.
+- The support is the smallest convex area round all skin that touches the floor, seen from above. [ADR 41](41-balance-on-equipment.md) covers equipment.
+- Every pose and clip frame that something holds is judged. On the floor the centre of mass must lie inside the support by a margin.
+- A frame of a clip may instead be carried by its movement.
+- A figure in the air is not judged.
+- A pose without a hold that is a key of a clip is judged in that clip.
+
+**Rejected.**
+- Filling the posed surface to find the centre of mass: the model has no organs, and a port would need more data.
+
+**Consequences.** A pose must keep its weight over what touches. The masses are those of people of average build. The support is bare skin, not a shoe.

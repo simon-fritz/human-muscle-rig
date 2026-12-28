@@ -5,7 +5,17 @@ import { type DebugState, type UseSource, nameOf, poseSpec, tidyAngles } from ".
 import type { Theme } from "../engine/backdrop";
 import { bandsOf, placeBands } from "../engine/bands";
 import { differ, sided, useAt } from "../engine/effort";
-import { FLOOR, type Anchor, type Held, type Skin, type Surface, type Target, Holds, toTarget } from "../engine/holds";
+import {
+  FLOOR,
+  type Anchor,
+  type Held,
+  type Skin,
+  type Surface,
+  type Target,
+  Holds,
+  halfOf,
+  toTarget,
+} from "../engine/holds";
 import { type Played, reachOf } from "../engine/keys";
 import type { Making } from "../engine/making";
 import { type Guide, type Segment, centreOfMass, createGuide, guideTop, segmentsOf } from "../engine/mass";
@@ -233,6 +243,7 @@ export class Figure {
       show: (angles, rootTranslation) => this.#showOwn(angles, rootTranslation),
       lowest: () => this.#standing(() => model.lowestPoint(this.model)),
       record: (kind) => this.#hooks.record?.(kind),
+      props: () => this.props(),
     });
     this.examples = parts.motion ?? {};
     this.#exampleReach = reachOfExamples(this.rig, this.examples);
@@ -740,7 +751,8 @@ export class Figure {
       this.useFrom = view.useFrom
         ? { ...view.useFrom, name: this.motion.keyOf(view.useFrom.kind, view.useFrom.name) }
         : null;
-      const held = view.hold ? (this.placer.targets(view.hold).filter((h) => h.target !== "pin") as Held[]) : [];
+      const targets = view.hold ? this.placer.targets(view.hold, this.motion.props(view.setup)) : [];
+      const held = targets.filter((h) => h.target !== "pin") as Held[];
       this.own.start(view.angles, view.rootTranslation ?? [0, 0, 0], { holds: held, reach: view.reach });
       if (view.setup !== undefined) this.showSetup(view.setup); // an own pose keeps the equipment it was made on
     }
@@ -976,7 +988,10 @@ export class Figure {
       .map((d, i) => d / prop.size[i]);
     const i = away.map(Math.abs).indexOf(Math.max(...away.map(Math.abs)));
     const normal = new THREE.Vector3().setComponent(i, Math.sign(away[i]) || 1);
-    return toTarget("plane", at.addScaledVector(normal, prop.size[i] / 2), normal, prop.id);
+    return {
+      ...toTarget("plane", at.addScaledVector(normal, prop.size[i] / 2), normal, prop.id),
+      half: halfOf(prop.size),
+    };
   }
 
   // The props of the setup on stage (state/files.ts).

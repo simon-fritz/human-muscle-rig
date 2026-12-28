@@ -61,6 +61,8 @@ def test_a_prop_carries_what_is_held_on_it_only_within_its_own_extent():
     assert BAR.carries(line, [0.51, 2.0, 0.1], margin=0.02)
     assert BOX.carries(top, [0.19, 0.9, -0.29]) and not BOX.carries(top, [0.21, 0.5, 0.0])
     assert not BOX.carries(BOX.target(face="front"), [0.0, 0.6, 0.3])
+    beside = np.array(BOX.at) + [0.9 * BOX.half, 1.1 * BOX.half, [0.0, 5.0, 0.0]]
+    assert top.over(beside).tolist() == [True, False, True] and props.floor().over(beside).all()
 
 
 def test_setups_are_read_checked_and_listed_as_they_were_written():

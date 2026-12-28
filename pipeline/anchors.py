@@ -77,6 +77,20 @@ class Anchor:
             raise ValueError(f"anchor {self.name} is a region: it can only rest on a plane")
         return self._held(skeleton, layers).lowest(pose.skin_matrices(skeleton, world), target.direction)
 
+    def whole(self, skeleton):
+        """Whether it is the whole surface (`body`)."""
+        return self.joint is None and len(self.region) == len(skeleton.names)
+
+    def rested(self, skeleton, layers, world, target):
+        """Where a placed figure has the anchor on its target: `at`, but of the whole surface on a box the lowest part
+        over it: what reaches beyond its edges hangs (placing.rest)."""
+        if self.whole(skeleton) and target.half is not None:
+            P = self.surface(skeleton, layers, world)
+            P = P[target.over(P)]
+            if len(P):
+                return P[np.argmin(P @ target.direction)]
+        return self.at(skeleton, layers, world, target)
+
 
 @functools.lru_cache(maxsize=256)
 def _held(anchor, skeleton, layers):
@@ -328,8 +342,9 @@ def touches(description, anchors):
     return [(anchors[name], anchors[e["anchor"]]) for name, e in description.items() if e["kind"] == BODY]
 
 
-def held(description, anchors):
-    """{Anchor: Target or PIN} for a hold in the form of the metadata; places held on the body are left out."""
+def held(description, anchors, setup=None):
+    """{Anchor: Target or PIN} for a hold in the form of the metadata; places held on the body are left out. setup:
+    {id: Prop}, from which the face of a box has its extent."""
     out = {}
     for name, entry in description.items():
         if entry["kind"] == BODY:
@@ -343,6 +358,7 @@ def held(description, anchors):
                 np.array(entry["point"], float),
                 None if direction is None else np.array(direction, float),
                 entry.get("tilt"),
+                setup[entry["prop"]].half if entry["kind"] == "plane" and entry["prop"] in (setup or {}) else None,
             )
         )
     return out
@@ -605,11 +621,11 @@ class HeldFrame:
     flying: bool = False
 
 
-def pose_frame(hold, anchors):
-    """The held frame of a pose shown by itself, its hold in the metadata's form or None. A pin holds nothing there: no
-    key before the pose could have left the anchor anywhere."""
+def pose_frame(hold, anchors, setup=None):
+    """The held frame of a pose shown by itself, its hold in the metadata's form or None, on the props of `setup`
+    ({id: Prop}). A pin holds nothing there: no key before the pose could have left the anchor anywhere."""
     hold = hold or {}
-    targets = held({name: entry for name, entry in hold.items() if entry["kind"] != PIN}, anchors)
+    targets = held({name: entry for name, entry in hold.items() if entry["kind"] != PIN}, anchors, setup)
     return HeldFrame(
         hold, tuple((a, t, hold[a.name]["prop"]) for a, t in targets.items()), tuple(touches(hold, anchors))
     )
@@ -631,7 +647,7 @@ def clip_frames(skeleton, rotations, root, holds, anchors, setup):
     pins, before = {}, []
     for k, entry in enumerate(holds):
         world = pose.world_matrices(skeleton, rotations[first[k]], root[first[k]])
-        found = held(entry["hold"], anchors)
+        found = held(entry["hold"], anchors, setup)
         pins = {
             anchor: pins.get(anchor) or props.Target("point", anchor.point(world))
             for anchor, target in found.items()

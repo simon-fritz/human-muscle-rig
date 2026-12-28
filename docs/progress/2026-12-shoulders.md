@@ -1,6 +1,6 @@
 # Shoulders and back with the arms raised
 
-In 1.1.1 one joint inside the chest turned the shoulder blade, and the collarbone went after it: with the arms raised the two came apart, a hang left the shoulders low, and the armpit opened onto the bare blade. A body turns them about two joints, at the breastbone and where they meet. So does the model now, and the muscles across the shoulder are carried by joints that ride on the bones they attach to. That takes 42 joints more ([ADR 9](../adr/09-shoulder-weights-and-body.md)), so motion baked before has to be baked again ([From 1.1 to 1.2](../integration/versions.md#from-11-to-12)).
+In 1.1.1 one joint inside the chest turned the shoulder blade, and the collarbone went after it: with the arms raised the two came apart, a hang left the shoulders low, and the armpit opened onto the bare blade. A body turns them about two joints, at the breastbone and where they meet. So does the model now, and the muscles across the shoulder are carried by joints that ride on the bones they attach to. That takes 42 joints more ([ADR 9](../adr/09-shoulder-girdle.md)), so motion baked before has to be baked again ([From 1.1 to 1.2](../integration/versions.md#from-11-to-12)).
 
 | him / her | 1.1.1 | 1.2.0 |
 |---|---|---|

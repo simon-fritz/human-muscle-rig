@@ -359,7 +359,7 @@ const SCENES = [
   ],
 ];
 
-// A phone's (docs/adr/viewer-phone.md): its tabs open and fold their sheet, its View tab has the switches of the rail (0
+// A phone's (ADR 49): its tabs open and fold their sheet, its View tab has the switches of the rail (0
 // the other side, 1 in use, 2 stretched, 3 the centre of mass).
 const tab = (page, id) => page.locator(`#tab-${id}`).tap();
 const toggle = (page, i) => page.locator(".view-tab .switch").nth(i).tap();

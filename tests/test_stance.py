@@ -1,4 +1,4 @@
-"""The stance check (ADR 12) on squats and on feet that carry nothing."""
+"""The stance check (ADR 17) on squats and on feet that carry nothing."""
 
 import json
 

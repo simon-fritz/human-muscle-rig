@@ -1,6 +1,6 @@
 # The shade between the muscles
 
-Where muscles meet, the viewer showed dark, triangular smears: the shade was baked into the model with one value for each corner of its triangles, which lie farther apart than the lines between the muscles are wide. Now the viewer works it out for every picture ([Shading](../adr/viewer-shading.md)). It is fine at any distance, that of the pose shown, and without the dark prints that isolated muscles kept of the neighbours taken away. The shadow under the feet is closer and darker too.
+Where muscles meet, the viewer showed dark, triangular smears: the shade was baked into the model with one value for each corner of its triangles, which lie farther apart than the lines between the muscles are wide. Now the viewer works it out for every picture ([Shading](../adr/60-viewer-shading.md)). It is fine at any distance, that of the pose shown, and without the dark prints that isolated muscles kept of the neighbours taken away. The shadow under the feet is closer and darker too.
 
 | | 1.2.0 | Since |
 |---|---|---|

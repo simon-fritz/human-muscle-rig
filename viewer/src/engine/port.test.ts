@@ -215,7 +215,8 @@ describe.skipIf(!meta || !ports || !glb)("the reference data for ports", () => {
     for (const [name, pose] of Object.entries(poses)) {
       const spec = based(name, written);
       const q = rotations(pose.solved);
-      const placed = holds.pose(q, pose.hold ?? {}, spec.lift ?? 0, reachOf(spec.reach), spec.plumb);
+      const { lift = 0, reach, plumb, setup } = spec;
+      const placed = holds.pose(q, pose.hold ?? {}, lift, reachOf(reach), plumb, props(setup));
       expect(degrees(placed.turn, quat(pose.turn)), name).toBeLessThan(DEGREES);
       expect(metres(placed.root, pose.rootTranslation), name).toBeLessThan(METRES);
       expect(worst(placed.rotations ?? turned(q, placed.turn), rotations(pose.rotations)), name).toBeLessThan(DEGREES);

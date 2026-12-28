@@ -1,4 +1,4 @@
-"""Rays from outside onto the posed figure: where it shows its inside, and which faces are ever seen (ADR 13.7).
+"""Rays from outside onto the posed figure: where it shows its inside, and which faces are ever seen (ADR 13.1).
 
 Rays run parallel, one every few millimetres across the figure, from 14 directions. The first face a ray meets
 is found by projecting the faces onto the plane across the rays: a ray through a face's triangle there meets it
@@ -34,7 +34,7 @@ _ELEVATIONS = np.degrees(np.arcsin(-DIRECTIONS[:, 1]))
 VIEWED = (_ELEVATIONS >= ELEVATION[0]) & (_ELEVATIONS <= ELEVATION[1])
 FIST = {"fingers_01": {"flexion": 90}, "fingers_02": {"flexion": 110}, "fingers_03": {"flexion": 80},
         "thumb_01": {"flexion": 50}, "thumb_02": {"flexion": 80}}  # fmt: skip
-# the combined sweeps of ADR 13.1, beside each single rotation at both ends of its range and halfway; an angle of the
+# sweeps of several rotations, beside each single rotation at both ends of its range and halfway; an angle of the
 # spine or the neck is the sum over their joints (limits.shared)
 COMBINED = {
     # hip with spine and knee

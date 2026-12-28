@@ -1,5 +1,5 @@
 // Fetches the last release from GitHub into dist/ and dist-<body>/, every file held to the release's checksums: what
-// `pnpm viewer:build` shows and so what is online (docs/adr/viewer-hosting.md).
+// `pnpm viewer:build` shows and so what is online (ADR 56).
 // Usage: node tools/last-release.mjs   (needs unzip, and gh signed in; it replaces no folder that is there already)
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";

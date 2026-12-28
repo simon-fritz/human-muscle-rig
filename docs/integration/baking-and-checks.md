@@ -11,7 +11,7 @@ uv run python -m pipeline motion my-poses.json             # a motion file, or a
 uv run python -m pipeline motion my-poses.json --blender   # with renders
 ```
 
-reads the files on top of the examples as `rig/motion/` writes them, so a pose may start from an example by `base` and a clip may name one in its keys; a name in your files replaces the example's. It bakes your poses and clips on the built model and judges them on both models: range of motion, deformation, structures stay apart, broad muscles lie close, limbs out of the trunk, anchors and props, the grip on a bar (the bar within 30° of the line of the hand it lies along, a held hand sliding at most 5 mm along it), the stance and the balance (below), see-through, the lighter surface following the full one, and the stretch of your poses and clips. A clip's frames are judged as poses are, by the same limits ([ADR 36](../adr/36-limits-by-what-shows.md)).
+reads the files on top of the examples as `rig/motion/` writes them, so a pose may start from an example by `base` and a clip may name one in its keys; a name in your files replaces the example's. It bakes your poses and clips on the built model and judges them on both models: range of motion, deformation, structures stay apart, broad muscles lie close, limbs out of the trunk, anchors and props, the grip on a bar (the bar within 30° of the line of the hand it lies along, a held hand sliding at most 5 mm along it), the stance and the balance (below), see-through, the lighter surface following the full one, and the stretch of your poses and clips. A clip's frames are judged as poses are, by the same limits ([ADR 36](../adr/36-limits-follow-what-shows.md)).
 
 It prints PASS or FAIL for each and exits non-zero on a failure; a failure names its value, the limit, the pose or clip frame and the place (the structure, the anchor or the foot). The release files do not change; the results go to `build/motion/<name of the folder, or of the file without its extension>/` (`--out` names another folder):
 
@@ -52,7 +52,7 @@ Feet held flat bear no weight where the figure rests on the floor alone and its 
 
 ## The balance
 
-For every pose and clip frame, on the floor or held by a prop, but not in the air (no point within 5 mm of the floor) or in a clip's flight. The reasons: [ADR 20](../adr/20-balance.md) and [ADR 41](../adr/41-balance-on-equipment-at-rest-and-moving.md).
+For every pose and clip frame, on the floor or held by a prop, but not in the air (no point within 5 mm of the floor) or in a clip's flight. The reasons: [ADR 20](../adr/20-balance.md) and [ADR 41](../adr/41-balance-on-equipment.md).
 
 **The centre of mass** is the mean of the centres of ten body segments (sixteen with the sides) weighted by their masses. The metadata lists them as `masses`: each segment's `share` of the body's mass, the shares summing to 1, the `joint` that carries its centre, and the centre's `offset` from that joint in the rest pose.
 
@@ -76,4 +76,4 @@ A pose without `hold` is placed on the floor by its rule and judged on what that
 
 ## Not possible in a file
 
-A flat palm on a parallette bar (as a cylinder it holds the palm on a line), `hop` or `lift` with holds, a limb that bends to a place held on the body (a hand held on the body is met by the pose's angles), and a flight that travels in directions its landing leaves free. `hang` is computed by the pipeline only (the runtime's `sample` plays `pass`), and the files of a new setup are not written. What a pose cannot reach or hold: [Limits](limits.md#what-the-surface-does-not-hold).
+A flat palm on a parallette bar (as a cylinder it holds the palm on a line), `hop` or `lift` with holds, a limb that bends to a place held on the body (a hand held on the body is met by the pose's angles), and a flight that travels in directions its landing leaves free. `hang` is computed by the pipeline only (the runtime's `sample` plays `pass`), and the files of a new setup are not written.

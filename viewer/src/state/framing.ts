@@ -95,7 +95,7 @@ const STILL = 0.4; // seconds a view stands still before a move by hand is a new
 const VIEWS = 20; // so many are kept
 
 /**
- * What the view keeps in the picture (docs/adr/viewer-camera.md). A view that shows the whole figure goes on showing it
+ * What the view keeps in the picture (ADR 51). A view that shows the whole figure goes on showing it
  * whole, whatever it does next: another pose, a clip from end to end, a turn, a window of another shape. One that came
  * closer keeps the place on the body it looks at, and goes with it. However it is moved, some part of the body stays near
  * the middle. A sight set from outside, by a state or a tool, is left as it is until it is moved by hand.

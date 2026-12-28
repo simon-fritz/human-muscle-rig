@@ -298,7 +298,7 @@ export interface ClipPlan extends HeldClip {
   fps: number;
   keys: number[]; // the times of the keys: a limb let go eases out its bend up to the next
   plumb: Plumb; // the keys that stop and whether gravity places each; empty where none is
-  props: PropSpec[]; // of the clip's setup: rings that move between keys
+  props: PropSpec[]; // of the clip's setup: where its boxes end, and rings that move between keys
 }
 
 /** A clip of a motion file up to placing its frames (`playClip`); throws where the file does not hold together. */

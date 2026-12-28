@@ -10,7 +10,7 @@ from scipy.spatial import cKDTree
 from pipeline import catalog, closed, lattice, lite, meshops, verify, voxel
 from pipeline.paths import BUILD
 
-BUDGET = 45_000  # triangles of the lighter model (ADR 2, D5)
+BUDGET = 45_000  # triangles of the lighter model (ADR 13.1)
 
 
 @pytest.fixture(scope="module")

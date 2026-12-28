@@ -1,12 +1,12 @@
 # Limits of a pose
 
-For an app that lets its user pose the figure, or checks poses that come from elsewhere: what a body can take, as data, and where the surface fails within it.
+For an app that lets its user pose the figure, or checks poses that come from elsewhere: what a body can take, as data.
 
-What a body can take is data in the metadata, in three parts: the range of each rotation (`joints[].limits`), what the rotations leave each other (`jointRules`) and how far the body's parts may lie in each other (`contact`). A pose is one that a body can take when it breaks none of them; each is asked by itself, and a rule only ever takes away from the ranges. `limit` is as far as a very flexible person goes, `easy` as far as the joints go by themselves. The numbers and their sources: [ADR 22](../adr/22-pose-space-and-combined-limits.md).
+What a body can take is data in the metadata, in three parts: the range of each rotation (`joints[].limits`), what the rotations leave each other (`jointRules`) and how far the body's parts may lie in each other (`contact`). A pose is one that a body can take when it breaks none of them; each is asked by itself, and a rule only ever takes away from the ranges. `limit` is as far as a very flexible person goes, `easy` as far as the joints go by themselves. Where the numbers come from: [Sources](../sources.md#the-limits-of-the-joints).
 
 The rig itself stops nothing: a posing interface asks. `Together` in `viewer/src/engine/limits.ts` is the reference runtime (`outside(angles)`: what a pose breaks and by how much; `room(joint, rotation, angles)`: how far one rotation may go with the others as they are); `limits` in the port data tests a port ([Testing a port](testing-a-port.md)).
 
-**Using them:** let a rotation go as far as `room` says and no pose outside arises. A pose that comes from elsewhere and lies outside is shown, and its rotations move only towards the inside.
+**Using them:** let a rotation go as far as `room` says and no pose outside arises. A pose that comes from elsewhere and lies outside is shown, and its rotations move only towards the inside. Near the far ends of `limit` the surface can fold or a muscle lose some of its volume, the more so with several limbs there at once.
 
 ## The rules
 
@@ -49,21 +49,3 @@ rhythm                                          what the shoulder rhythm turns t
 ## Contact
 
 `contact.shapes` are capsules: a line between two `ends` (rest pose, model space) with a `radius`, carried by a `joint`. `contact.pairs` lists which of them are asked and how many metres (`overlap`) two may lie in each other: the sum of their radii less the distance between their lines. They are fitted to each body so that the overlap is how deep the limb lies in it, to about 1 cm for the arm and 2 for the palm and the thigh, and a posing interface can let a hand slide along the body by them. What is not listed is not asked: neighbours along a limb or the trunk, the upper arm against the chest's middle, the thigh against the pelvis. How deep a limb lies in the surface itself only the pipeline measures ("limbs out of the trunk").
-
-## What the surface does not hold
-
-Within the limits a pose can still show a fold or lose the volume of a muscle. These places are known; the decisions named have the numbers.
-
-| Where | What shows | ADR |
-|---|---|---|
-| Arm at the far corners | The upper trapezius loses its volume with the blade alone turned up by 45 and more, as no body has it with the arm low, the posterior deltoid with the arm far behind, drawn in and turned out, the front of the deltoid, unseen, with the arm laid across the chest; an arm across the chest with the blade turned as well sinks into the breast muscle, by up to 45 mm, on the female body 53. | [22](../adr/22-pose-space-and-combined-limits.md), [35](../adr/35-shoulder-range-corners.md) |
-| Arms hanging beside a bent trunk | Arms at rest follow the chest into the hip as the trunk bends to the side, past 20° over the chain by more than 12 mm; `hang` lets them rest on the flank. | [22](../adr/22-pose-space-and-combined-limits.md) |
-| Arm out to the side and back | From a V overhead round the side to behind the back a clip holds. Over the top instead (`flexion` from 170 through 180 to -125, the arms 30° out) the stretch jumps between two frames at the top, where the shoulder has turned nearly half round from rest. | [35](../adr/35-shoulder-range-corners.md), [38](../adr/38-shoulder-extension-behind-the-body.md) |
-| Arm behind the body | At `flexion` -130 the front of the deltoid folds and the tip of the coracoid shows beside the collarbone; in a hang with the arms that far back the head of the humerus shows at the front of the female shoulder, over 1.6 cm². | [38](../adr/38-shoulder-extension-behind-the-body.md) |
-| Hip bent deep and turned in | Tensor fasciae latae goes with the iliotibial tract and loses volume towards that corner. | [31](../adr/31-knee-fold-hip-crease-and-hip-internal-rotation.md), [39](../adr/39-wrist-extension-to-115-degrees-and-hip-ranges.md) |
-| Knee bent all the way | The calf lies in the back of the thigh at 160°: neighbours along a limb are not asked for contact. | [31](../adr/31-knee-fold-hip-crease-and-hip-internal-rotation.md) |
-| Deep bends | The crease of the hip, the fold where the calf is handed from thigh to shin, the armpit and the ribs under the shoulder blade fold tissue no view shows. Hanging with both hips bent 125° and the knees at 145°, thighs and collarbone show through. | [9](../adr/09-shoulder-weights-and-body.md), [17](../adr/17-reach-solving-and-stance-check.md), [25](../adr/25-hip-crease-fold.md), [31](../adr/31-knee-fold-hip-crease-and-hip-internal-rotation.md) |
-| Several limbs at once | Two arms and two legs each at the worst corner of their ranges fail together although each passes alone. | [22](../adr/22-pose-space-and-combined-limits.md) |
-| Reaching and holds | A limb that cannot reach its held place says so: the pipeline stops and names the limb, the place and the pose or clip frame (more than 5 mm off, or 3° off the turn it keeps), and `Holds.pose`, `clipFrames` throw the same. A hand on a line keeps its angle to it and may roll; the palm is as flat as the pose lays it. | [17](../adr/17-reach-solving-and-stance-check.md), [27](../adr/27-arm-reach-solver.md) |
-| Hands on a bar | In a narrow grip the elbows do not come high above the bar: with the palms 40 cm apart and the bar 15 cm below the shoulders they stop 11 to 14 cm above it, by the arm's reach. The fingers do not wrap over the bar in the false grip, as the palm is one bone. | [30](../adr/30-hands-on-a-bar.md), [38](../adr/38-shoulder-extension-behind-the-body.md), [39](../adr/39-wrist-extension-to-115-degrees-and-hip-ranges.md) |
-| Not judged | A limb crossing another; fingers and thumb over their whole range. | [20](../adr/20-balance.md), [28](../adr/28-skin-anchors-and-limb-on-limb-holds.md) |

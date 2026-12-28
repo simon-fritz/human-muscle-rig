@@ -1,44 +1,17 @@
-# 45. Face, eyes and ears
+# 45. The face is made by script, in files of its own
 
-The full model has the muscles of expression and of the jaw, the eyes, the teeth and the cartilages of nose and ears. BodyParts3D 4.0 has the teeth, the hyoid bone, the tongue, the floor of the mouth, the muscles of the eye and the cartilages of the nose. Of the ear it has the skin alone, of the lids only their plates, of the muscles of expression only the platysma, and no chewing muscle and no galea. No project looked at ships them under a permissive licence ([ADR 3](03-research-findings.md)). So a script makes what is missing between the source's bones and its skin, at the sizes studies have measured: `pipeline/sheets.py`, `pipeline/eyes.py`, `pipeline/lids.py` and `pipeline/ear.py`, with every number and the study behind it in `catalog/sheets.yaml`. The foot's missing dorsal interossei, short toe extensor and plantar aponeurosis are laid in the same way.
+Accepted 2026-12-21
 
-## Muscles as sheets of fibres
+The source lacks most muscles of face and jaw, and parts of eyes and ears. No project we looked at has them under a permissive licence ([ADR 1](01-permissive-sources.md)).
 
-- **A sheet is a few fibres.** Two to fourteen of them lie side by side, each given by a few points from its origin to its insertion, with the thickness along them and how deep they run between bone and skin. 31 sheets make 25 structures: four chewing muscles, 19 of expression, the galea and the plates of the lids. They are laid from the deepest outwards. Each keeps 0.2 mm off the bones and off the sheets before it, leaves room for skin and fat, and between those bounds bends as little as its points allow. So a muscle arises on the bone, crosses the hollows of the face and ends under the skin. It is a handful of numbers that can be held against a paper and changed in one line.
-- **Not on the lattice,** as the trunk's generated muscles are ([ADR 8](08-geometry-weights-shading-and-x-ray.md)). There a structure needs three voxels of 1.25 mm to survive the smoothing, and most muscles of expression are 0.5 to 3 mm thick. For the same reason the muscles of the eye, the tongue and the small muscles of hand and foot keep the source's own surface.
-- **Attachments** and the order of the layers follow a review ([von Arx et al. 2018](https://doi.org/10.61872/sdj-2018-09-442)). Their places on the source's bones and skin follow distances measured on cadavers and by ultrasound. The bellies of frontalis part 47 mm over the notch of the orbit ([Costin et al. 2015](https://doi.org/10.1097/IOP.0000000000000244)). Orbicularis oculi reaches 14 mm over, 12 mm under and 25 mm beside the rim of the orbit ([Costin et al. 2014](https://doi.org/10.1097/IOP.0000000000000027)). Occipitalis is 61 by 32 mm ([Jeon et al. 2015](https://doi.org/10.1007/s00276-015-1458-z)). The muscles of the mouth meet 15.8 mm beside and 1.5 mm under its corner ([Yi et al. 2026](https://doi.org/10.1097/PRS.0000000000012745)).
-- **Thickness** is that of living adults by ultrasound where there is one: in men 1.04 mm for frontalis and 2.9 mm for corrugator ([Jaguś et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12737698/)), 3.7 to 5.0 mm for the ring of the upper lip ([Zhang et al. 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4443063/)). No study gives one for risorius, nasalis, occipitalis and the auricular muscles. They take that of the nearest measured neighbour.
-- **Volume** has been measured for the chewing muscles, by MRI of adults of 22 and 23 ([Zöchmeister et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13617056/)). The source's man has less room for them. Temporalis and masseter fill what there is between bone and skin with 3.5 mm left for fat and skin, which is less than asked for over about half of their area, and his outline stays as it is. The pterygoids run at a slant between the jaw and the base of the skull, so their thickness is given square to themselves and not along the way out of the body, along which the medial one had gone through the jaw to its outside. They fill the room between the bones:
+**Decision.**
+- A script makes the missing parts between the source's bones and skin, at sizes from studies. The catalog names the studies.
+- A thin muscle is a sheet of a few fibres from origin to insertion. It can be checked against a paper.
+- The face has files of its own, and the figure has a smooth head. A complete file holds the figure with the face.
+- The lighter model keeps the smooth head.
+- The face follows the head joint. There is no jaw joint and no expression.
 
-| cm³ on one side | Men, 1.80 m | Male model, 1.72 m | Women, 1.70 m | Female model, 1.59 m |
-|---|---|---|---|---|
-| Temporalis | 63 | 22.4 | 47 | 17.3 |
-| Masseter | 34 | 15.7 | 24 | 11.4 |
-| Medial pterygoid | 13.3 | 7.9 | 8.2 | 5.7 |
-| Lateral pterygoid | 10.4 | 6.8 | 7.0 | 5.2 |
-
-- **Platysma is left out.** The source's own (FJ1587) is 3 mm thick, where ultrasound shows 0.5 mm at the jaw and 0.25 mm above it ([Kildal et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12597076/)), and shares 8 cm³ with the sternocleidomastoid and 1.8 cm³ with the collarbone. A sheet as thin as measured would be thinner than the 0.35 mm a sheet keeps at its borders, lie within the fat, and hide the muscles of the neck in the normal view.
-- **Also left out:** the parotid gland and the fat pad of the cheek, as the model has no glands and no fat; the depressor supercilii, the incisive muscles and the small muscles of the nostril, which are not kept apart from corrugator, orbicularis oris and nasalis; the inside of the eye, which nothing shows.
-
-## Eyes, teeth and cartilages
-
-- **Eyes by formula.** The source's globe is 26.2 mm wide and its cornea 14.1 mm. Measured are 24.2 mm from side to side and 23.5 mm from front to back by CT ([Bekerman et al. 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4238270/)), and 12.1 mm for the cornea in men ([Alotaibi et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11970417/)). The model has all three: a globe a little flatter than a ball, and in front of it a cornea with a radius of 7.8 mm. The iris and a pupil of 4 mm lie 0.3 mm over it, as it has no clear cornea for them to lie behind. The eyes look straight ahead and stand 18.3 mm before the outer rim of the orbit, 2 mm further forward than the source's (measured: 18.8 mm, SD 2.8; RAB in `catalog/sheets.yaml`). The muscles of the eye, which the source fits to its larger globe, are drawn in to this one and kept out of it.
-- **Lids are made.** The source has none: its skin turns in round an opening and ends inside the globe, on the lower side four millimetres before the eye. `pipeline/lids.py` lays them on the eye, 1.2 mm thick at the margin and 2.9 mm six millimetres off it, and lets them pass into the source's skin within about a centimetre. Their margins stand 4.2 mm over and 5.9 mm under the middle of the pupil, where 3.7 and 5.6 mm (SD 0.8) are measured ([Rana et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10371930/)): the upper lid covers 1.9 mm of the iris and the lower touches its edge, a calm look. The corners are 27.8 mm apart in him and 27.6 in her (KES: 28.6 and 27.7), the outer one 1.5 mm higher.
-- **The plates of the lids** are sheets on the eye 6 to 9 mm and 4 to 5 mm high and 1 mm thick (KIM). The source's own, fitted to its larger globe, lay a third inside this one.
-- **Teeth, hyoid bone, tongue and floor of the mouth** are the source's own: 28 teeth, without wisdom teeth. The teeth belong to the bones.
-- **Cartilages.** The source's cartilages of the nose stand up to 4.4 mm out of its own skin. They are drawn in along the way out of the body until they lie 1.7 mm under it. The cartilage of the ear is the form of the ear's skin drawn in by 0.9 mm, without the lobule, which has none.
-
-## The lighter model and motion
-
-- **The lighter model keeps its smooth head,** the structure `head`. The muscles of expression alone have 23.9k triangles, half of that model's budget ([D5](02-founding-decisions-d1-to-d5.md)), and a face is a few pixels at the sizes it is meant for. The group of the head names the structures of the face as well, so an app that lights up "head" does so on both.
-- **A head without a face** (`pipeline/plain.py`): the smooth form of the lighter model's head, closed, on the same skeleton and palette. `face` in `catalog/structures.yaml` lists what it stands for.
-- **What lies in which file** (`pipeline/pack.py`). The figure's files hold muscles, bones, tendons and fasciae with the smooth head, the face's what makes a face, and the complete files all of it but the smooth head, so that they open right in any program. An app that shows the figure alone loads no face, 48k triangles and 0.3 MB compressed, and has no rule to know of; one that wants the face loads it beside. All are on one skeleton, one palette and one set of cells, and no triangle lies in two files that are loaded together (check “files beside the figure”). With the face in the figure's files, an app that wants a quiet figure had to load it and then hide 65 structures.
-- **The whole face follows the joint of the head.** There is no joint for the jaw and no expression: the mouth stays closed and the eyes open. A muscle of the face can be highlighted, not contracted.
-
-## Known limits
-
-- Temporalis and masseter have 36 and 46 % of the volumes measured, the pterygoids 59 and 65 %: his head has no room for more. Hers have 37, 48, 70 and 74 %.
-- Where a muscle fills the space between two bones, its ends reach a little into them: up to 2 % of the pterygoids and of the foot's dorsal interossei.
-- The eyes do not close and do not turn: they follow the joint of the head.
-- The hollows before and behind the masseter, where the fat pad and the parotid gland lie, are empty.
-- The forms are one man's. Muscles that differ between people or are missing in some, such as risorius, are always there, and both sides are alike.
+**Rejected.**
+- The source's platysma: far too thick, and a thin one would hide the neck.
+- The face inside the figure's files: an app that wants a quiet figure would have to load and hide it.
+**Consequences.** An app loads the face beside the figure and leaves out the smooth head. A face muscle can be highlighted, not contracted.

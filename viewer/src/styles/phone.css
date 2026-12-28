@@ -1,4 +1,4 @@
-/* A phone (ui/phone.svelte.ts, docs/adr/viewer-phone.md): the figure over the whole screen, the tabs as a bar at its
+/* A phone (ui/phone.svelte.ts, ADR 49): the figure over the whole screen, the tabs as a bar at its
    foot, the chosen tab's sheet and the player between the two. On its side the bar and the sheet stand at the right. */
 :root.phone {
   --text: 16px; /* below it iOS zooms into a field that takes focus */

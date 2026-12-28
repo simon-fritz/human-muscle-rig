@@ -34,8 +34,8 @@ describe.skipIf(!meta || !examples || !surfaces)("clips made in the viewer", { t
 
   // A squat made from own poses: standing with the knees a little bent, held on the floor with the legs reaching; the
   // examples' half squat passed on the way down and up, as their squat passes it to stay over the feet; the bottom with
-  // the arms raised and the feet pinned, held there; standing again. (Knees that reach within a degree of straight are
-  // ADR 26's known limit.)
+  // the arms raised and the feet pinned, held there; standing again. (With knees that reach
+  // within a degree of straight, viewer and pipeline can end 0.02 degrees apart.)
   function squat(v: Viewer) {
     v.maker.makeClip("squat");
     v.maker.goToKey(1); // the examples' half squat as the own pose

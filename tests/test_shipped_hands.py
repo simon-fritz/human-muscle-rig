@@ -1,4 +1,4 @@
-"""The rig's places on the built models, and the hands of the shipped poses and clips: palms flat on the floor (ADR 5),
+"""The rig's places on the built models, and the hands of the shipped poses and clips: palms flat on the floor (ADR 12),
 fingers and thumb round the bar (ADR 30)."""
 
 import json

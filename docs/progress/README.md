@@ -1,6 +1,6 @@
 # Progress in pictures
 
-What one can see change on the model, by the release that brought it, newest first. All of it is rendered from the model itself. How a thing works today, and why, is in the [design decisions](../adr/README.md); a page here stays as it was written.
+The changes one cannot miss on the model, by the release that brought them, newest first. All of it is rendered from the model itself. Every other change is in the [changelog](../../CHANGELOG.md), and what shows only close up is in its pull request or commit. A page stays as it was written.
 
 ## Since the last release
 
@@ -29,6 +29,8 @@ What one can see change on the model, by the release that brought it, newest fir
 
 ## A new page
 
-A page `YYYY-MM-topic.md` comes with the change it shows: what changed in a sentence or two, what was measured in a small table, and one picture, `YYYY-MM-topic.jpg`, before and after, the same pose and the same camera in every row. `tools/progress-pictures.mjs` makes the picture: `YYYY-MM-topic.json` says which poses, layers and cameras its rows show, and the tool is run once on the model before the change and once after it.
+Pages are due by the release, for the few changes that [deserve one](../../CONTRIBUTING.md#when-a-change-gets-a-page-with-pictures), often none and seldom more than three; no single change has to bring one. Changes that belong together share a page.
 
-The page gets a line above, under "Since the last release"; at a release that heading becomes the version. What a pull request already shows gets the line alone, linked to it.
+A page `YYYY-MM-topic.md` says what changed in a sentence or two, what was measured in a small table, and has one picture, `YYYY-MM-topic.jpg`, the last release beside this one, the same pose and the same camera in every row. `tools/progress-pictures.mjs` makes the picture: `YYYY-MM-topic.json` says which poses, layers and cameras its rows show, and the tool is run once on each of the two models.
+
+The page gets a line above under its release. What a pull request already shows gets the line alone, linked to it.

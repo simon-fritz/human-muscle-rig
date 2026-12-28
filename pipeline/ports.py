@@ -244,8 +244,22 @@ def cases(motion):
                 "setup": "banded_bar",
                 "angles": {"root": {"flexion": 8.3}, **{"thigh" + side: {"flexion": 98.3} for side in ("_r", "_l")}},
             },
+            # lying on a box by the whole surface, the right leg hanging beyond its end: at rest on what lies over it
+            "leg_over_the_end": {
+                "setup": "long_box",
+                "hold": {"body": {"prop": "box"}},
+                "angles": {
+                    "root": {"flexion": -90},
+                    "thigh_l": {"flexion": 105},
+                    "shin_l": {"flexion": 125},
+                    "thigh_r": {"flexion": -12},
+                    "shin_r": {"flexion": 95},
+                },
+            },
         }
     )
+    box = {"id": "box", "kind": "box", "size": [0.6, 0.7, 1.8], "at": [0.0, 0.35, -1.66]}
+    data["setups"]["long_box"] = {"props": [box]}
     props = data["setups"]["pullup_bar"]["props"]
     height = next(p["at"][1] for p in props if p["id"] == "bar")  # each body's bar has its own
     band = {"id": "band", "kind": "band", "at": [-0.08, round(height - 0.01, 6), 0.01], "anchor": "instep_r"}

@@ -1,8 +1,18 @@
 import type * as THREE from "three";
-import { type Anchor, type Held, type Skin, type Target, Holds, nearPlane, toTarget, turned } from "../engine/holds";
+import {
+  type Anchor,
+  type Held,
+  type Skin,
+  type Target,
+  Holds,
+  liesOver,
+  nearPlane,
+  toTarget,
+  turned,
+} from "../engine/holds";
 import type { Limb } from "../engine/limbs";
 import { type Breach, Together } from "../engine/limits";
-import type { Hold, Meta, Vec3 } from "../engine/meta";
+import type { Hold, Meta, PropSpec, Vec3 } from "../engine/meta";
 import { type Axis, type Place, moveAxis, moveBack } from "../engine/position";
 import type { Angles, Rig } from "../engine/rig";
 import { type DofRef, type Handle, copyAngles, gripOf, restore, setGrip } from "../engine/solver";
@@ -32,6 +42,8 @@ export interface OwnFigure {
   lowest(): number;
   /** Keep what an edit is about to change, for undo; edits of one `kind` in a run are one step (state/undo.ts). */
   record(kind?: string): void;
+  /** The props of the setup on stage. */
+  props(): PropSpec[];
 }
 
 type World = ReturnType<Rig["world"]>;
@@ -159,7 +171,7 @@ export class OwnPose {
 
   /** A hold of the metadata as the own pose keeps it: a pin where its anchor is in `world`. */
   heldIn(hold: Hold, world: World): Held[] {
-    return this.#placer.targets(hold).map(({ anchor, target }) => ({
+    return this.#placer.targets(hold, this.#figure.props()).map(({ anchor, target }) => ({
       anchor,
       target: target === "pin" ? toTarget("point", this.#placer.at(anchor, world)) : target,
     }));
@@ -322,7 +334,8 @@ export class OwnPose {
     const near = new Map<string, Skin>();
     for (const { anchor, target } of this.#fixed) {
       if (target.kind !== "plane" || (anchor.joint !== null && !anchor.within)) continue;
-      near.set(anchor.name, nearPlane(skin(anchor.name), this.#rig, world, target.direction!, 0.03));
+      const over = this.#placer.lying(this.#fixed) ? (x: number, z: number) => liesOver(target, x, z) : undefined;
+      near.set(anchor.name, nearPlane(skin(anchor.name), this.#rig, world, target.direction!, 0.03, over));
     }
     const placer = new Holds(this.#meta, this.#rig, (anchor) => near.get(anchor) ?? skin(anchor));
     const from = this.rootTranslation;

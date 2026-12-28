@@ -1,9 +1,16 @@
-# 30. Hands on a bar
+# 30. Each way of taking a bar is an anchor of its own
 
-- **Anchors**, each the middle of a bar of 14 mm radius as `palm` is, held on a bar's axis: `palm_heel`, the bar under the heel of the palm, a hand on top of a bar (the support of a muscle-up, dips); `false_grip`, the bar in the crease of the wrist flexed 55° (less opens the crease, more closes it on the bar).
-- **On the bar** they turn by [ADR 27](27-arm-reach-solver.md)'s rule; a clip changing from one to the other jumps by their 18 mm, so the muscle-up keeps `false_grip` through its support.
-- **Fixture:** the muscle-up in `tests/data/muscle_up.yaml` (the chin-up is the example of a hand on a bar), its arms fitted so the hand keeps the hang's angle to the bar 1.5–2 mm off the body. On `palm` the pull kept the forearm supinated and put the hands in the chest.
-- **The elbows above the bar** lie within the limits ([ADR 38](38-shoulder-extension-behind-the-body.md), [ADR 39](39-wrist-extension-to-115-degrees-and-hip-ranges.md)): with the palms 56 cm apart they reach the shoulders' height; with the palms 40 cm apart, as in the muscle-up fixture, the arm's reach, not the wrist's, stops them about 11 cm above it.
-- **Grip check** ("grip on a bar", `pipeline/checks/holds.py`): "anchors and props" judges only the held point, which a hold on the bar's line keeps on the bar for any turn of the hand, so this one measures, for every pose and clip frame that holds a bar (a cylinder) by `palm`, `false_grip` or `palm_heel`, the angle between the bar and the line of the hand it lies along, and in a clip how far a hand held on the bar's line slides along it. Limits from the examples: 30° and 5 mm. The chin-up is 1.9° off and slides 2.5 mm at most, the muscle-up fixture 12.1°; 30° lies 17.9° above that, and the knuckles stand 24° off square to the forearm, so a straight wrist on a bar square to the forearm (a hold the hand makes) is inside it; 5 mm is the miss an anchor may have. Fixture `tests/data/bar_along_fingers.yaml` (the wrist bent 40° off the chin-up's) fails it.
-- **The gap** (owner): every part of the closed hand stands 2 mm off the bar, 1 to 3 on both bodies, but for the root of the thumb. Close enough to read as a grip, and what a thin skin over the bones of a hand would fill. The palm point and the fingers of `bar_grip` are fitted together for a bar along the knuckles. In a chin-up, a lever or the flag the bar lies up to 14° off that line, where the same fingers would stand up to 14 mm off it: poses that hold it so have finger angles of their own. Rejected: a grip that touches, and one that leaves the 3 to 7 mm that skin and fat of a closed hand would take, which looks loose without them.
-- **Open:** the palm is one bone and cannot wrap the bar, so it and the root of the little finger lie 1 to 3 mm in it where the bar crosses the hand of a lever; another bar needs its own fit.
+Accepted 2026-11-26
+
+A hand takes a bar in more than one way. A hold at one point cannot tell whether the hand is turned or slides.
+
+**Decision.**
+- Each way of taking a bar is an anchor of its own. The bar lies in the closed fingers, under the heel of the palm, or in the bent wrist (false grip).
+- A check judges the grip. The bar must lie along the line of the hand, and the hand must not slide along it.
+- The closed hand stands just off the bar, by the thickness of thin skin (the owner's choice).
+
+**Rejected.**
+- A hand that touches the bar: there is no room for skin.
+- A gap for the skin and fat of a closed hand: the grip looks loose without them.
+
+**Consequences.** A bar of another thickness needs its own fit. So does a pose that holds the bar far off the knuckles. The palm is one bone and cannot wrap round a bar. A clip should keep one grip, as a change moves the hand.

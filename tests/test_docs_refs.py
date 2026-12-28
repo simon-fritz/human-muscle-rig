@@ -1,8 +1,10 @@
 """The docs' references hold: relative links, the decisions cited as "ADR N" and the index of docs/adr/, repository
-paths, the names `module.NAME` of the pipeline, and the version. Reads tracked files only; needs no build."""
+paths, the names `module.NAME` of the pipeline, and the version; and an accepted decision stays as it is. Reads tracked
+files only; needs no build."""
 
 import ast
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -14,9 +16,10 @@ ADR = ROOT / "docs/adr"
 PROGRESS = ROOT / "docs/progress"
 GUIDE = ROOT / "docs/INTEGRATION.md"
 PAGES = ROOT / "docs/integration"
-DOCS = [ROOT / n for n in ("README.md", "CLAUDE.md", "CHANGELOG.md", "NOTICE.md")]
+DOCS = [ROOT / n for n in ("README.md", "CONTRIBUTING.md", "CLAUDE.md", "CHANGELOG.md", "NOTICE.md")]
 DOCS += sorted((ROOT / "docs").glob("*.md")) + sorted(ADR.glob("*.md")) + sorted(PROGRESS.glob("*.md"))
 DOCS += sorted(PAGES.glob("*.md"))
+DECISIONS = [p for p in sorted(ADR.glob("*.md")) if p.name != "README.md"]
 CODE_DIRS = ("pipeline/", "tests/", "tools/", "viewer/src/", "rig/", "catalog/", "schema/")
 CODE_SUFFIXES = {".py", ".ts", ".svelte", ".mjs", ".js", ".swift", ".yaml", ".yml", ".json", ".css", ".md"}
 # assets/: the built viewer's
@@ -26,9 +29,13 @@ EXTENSIONS = {"py", "json", "yaml", "yml", "md", "ts", "svelte", "mjs", "js", "t
 
 METADATA = json.loads((ROOT / "schema/metadata.schema.json").read_text(encoding="utf-8"))["properties"]
 NUMBER = r"\d+(?:\.\d+)?"
-# "ADR 36", "ADR 20, 28" and "ADR 2, D5" in code and comments; [ADR 36](36-limits-by-what-shows.md) in documents
-CITED = re.compile(rf"\bADR ({NUMBER}(?:, {NUMBER})*)(?:, (D\d))?")
+# "ADR 36" and "ADR 20, 28" in code and comments; [ADR 36](36-limits-follow-what-shows.md) in documents
+CITED = re.compile(rf"\bADR ({NUMBER}(?:, {NUMBER})*)")
 LINKED = re.compile(rf"\[ADR ({NUMBER})[^\]]*\]\(([^)\s#]+)")
+# the third line of a decision, the only one that may change once it is accepted
+AFTER = rf"Superseded by \[ADR {NUMBER}\]\([\w.-]+\.md\)|Withdrawn: .+"
+STATUS = re.compile(rf"Accepted \d{{4}}-\d\d-\d\d(?:\. (?:{AFTER}))?\.?")
+WORDS, SENTENCE = 200, 25  # the most a decision has, and a sentence of it
 # a section of the guide named in code: INTEGRATION.md, "Equipment"; INTEGRATION.md ("Testing a port")
 SECTION = re.compile(r'INTEGRATION(?:\.md)?,? \(?\\?"([^"\\]+)')
 
@@ -81,9 +88,9 @@ def pipeline_names(module):
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(ROOT).as_posix())
 def test_links_paths_and_names_exist(doc):
     text, here = prose(doc), doc.parent
-    viewer = doc.name.startswith("viewer-")  # the paths of the viewer's files are relative to viewer/
-    bases = (ROOT, here, ROOT / "viewer") if viewer else (ROOT, here)
-    history = doc.name == "CHANGELOG.md"  # past entries may name what is gone: its links are checked, its names not
+    bases = (ROOT, here)
+    # past entries and decisions may name what is gone: their links are checked, their names not
+    history = doc.name == "CHANGELOG.md" or doc in DECISIONS
     bad = []
     for target in re.findall(r"\]\(([^)\s]+)", text):
         link = target.split("#")[0]
@@ -110,30 +117,62 @@ def test_links_paths_and_names_exist(doc):
 
 
 def adr_file(number):
-    """The name of the file a decision is in; a section made of subsections (4, 13) is its first subsection's file."""
+    """The name of the file a decision is in."""
     main, _, sub = number.partition(".")
     stem = f"{int(main):02d}" + (f".{sub}" if sub else "")
-    names = sorted(p.name for p in ADR.glob("*.md") if p.name[:2].isdigit())
-    found = [n for n in names if n.startswith(stem + "-")] or [n for n in names if not sub and n.startswith(stem + ".")]
-    return found[0] if found else None
+    return next((p.name for p in DECISIONS if p.name.startswith(stem + "-")), None)
 
 
-def test_adr_files_carry_their_number_and_the_index_lists_them():
-    files = sorted(p for p in ADR.glob("*.md") if p.name != "README.md")
-    assert files
-    for path in files:
-        heading = path.read_text(encoding="utf-8").split("\n", 1)[0]
-        number = re.match(r"(\d\d)(?:\.(\d+))?-", path.name)
-        if number:
-            assert heading.startswith(f"# {int(number[1])}" + (f".{number[2]}" if number[2] else "") + ". "), path.name
-        else:
-            assert path.name.startswith("viewer-") and re.fullmatch(r"# [A-Z].+", heading), path.name
-    index = (ADR / "README.md").read_text(encoding="utf-8")
-    linked = [t for t in re.findall(r"\]\(([^)\s]+)\)", index) if not re.match(r"(https?:|mailto:)", t)]
-    assert {p.name for p in files} <= {Path(t.split("#")[0]).name for t in linked if "/" not in t}
+def test_decisions_keep_to_their_form_and_are_in_the_index():
+    listed = dict(re.findall(r"^- \[(.+)\]\(([\w.-]+)\)$", (ADR / "README.md").read_text(encoding="utf-8"), re.M))
+    bad, numbers = [], [p.name.split("-")[0] for p in DECISIONS]
+    assert DECISIONS and len(set(numbers)) == len(numbers), "two decisions have the same number: the later one moves on"
+    for path in DECISIONS:
+        text = path.read_text(encoding="utf-8")
+        lines, number = text.split("\n"), re.match(rf"({NUMBER})-", path.name)
+        if not number or not lines[0].startswith(f"# {number[1].lstrip('0')}. "):
+            bad.append(f"{path.name}: its number")
+        if not STATUS.fullmatch(lines[2]):
+            bad.append(f"{path.name}: its status, {lines[2]!r}")
+        if len(text.split()) > WORDS:
+            bad.append(f"{path.name}: {len(text.split())} words of {WORDS}")
+        prose_of = re.sub(r"\]\([^)]*\)|[*\[]", "", "\n".join(lines[4:]))
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z`])|\n", prose_of):
+            if len(sentence.removeprefix("- ").split()) > SENTENCE:
+                bad.append(f"{path.name}: more than {SENTENCE} words in a sentence, {sentence!r}")
+        if not re.search(r"^\*\*Decision\.\*\*.*^\*\*Consequences\.\*\* ", text, re.S | re.M):
+            bad.append(f"{path.name}: its parts, Decision and Consequences")
+        if others := [t for t in re.findall(r"\]\(([^)\s]+)", text) if "/" in t and not t.startswith("https:")]:
+            bad.append(f"{path.name}: links to what may move, {others}")
+        if listed.get(lines[0].removeprefix("# ")) != path.name:
+            bad.append(f"{path.name}: not in the index by its title")
+    assert not bad, bad
 
 
-def test_every_visible_change_has_a_page_and_the_index_lists_it():
+def test_an_accepted_decision_changes_in_its_status_alone():
+    """Against what main was before a push (BEFORE_PUSH, at GitHub), else the last commit of main that GitHub has, or,
+    on that one or without it, the commit before."""
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, encoding="utf-8").stdout
+
+    base = os.environ.get("BEFORE_PUSH") or git("merge-base", "origin/main", "HEAD").strip()
+    if base in ("", git("rev-parse", "HEAD").strip()):
+        base = git("rev-parse", "--verify", "--quiet", "HEAD^1").strip()
+    if not base:
+        pytest.skip("no commit to compare with: a clone without history")
+    changed = []
+    for name in git("ls-tree", "--name-only", base, "docs/adr/").split():
+        before = git("show", f"{base}:{name}").split("\n")
+        if len(before) < 3 or not STATUS.fullmatch(before[2]):
+            continue
+        now = (ROOT / name).read_text(encoding="utf-8").split("\n") if (ROOT / name).exists() else []
+        if now[:2] + now[3:] != before[:2] + before[3:]:
+            changed.append(name)
+    assert not changed, f"write a new decision that supersedes it (docs/adr/README.md): {changed}"
+
+
+def test_every_page_of_progress_is_in_its_index():
     pages = sorted(p.stem for p in PROGRESS.glob("*.md") if p.name != "README.md")
     index = (PROGRESS / "README.md").read_text(encoding="utf-8")
     assert sorted(re.findall(r"\]\((\d{4}-\d\d-[\w-]+)\.md\)", index)) == pages
@@ -143,14 +182,11 @@ def test_every_visible_change_has_a_page_and_the_index_lists_it():
 
 def test_decisions_cited_as_adr_name_a_file():
     bad, cited = [], 0
-    decisions = (ADR / "02-founding-decisions-d1-to-d5.md").read_text(encoding="utf-8")
     for path in tracked_code() + [d for d in DOCS if d.name != "CHANGELOG.md"]:
         text = path.read_text(encoding="utf-8")
-        for numbers, label in CITED.findall(text):
+        for numbers in CITED.findall(text):
             cited += 1
             bad += [f"{path.relative_to(ROOT)}: ADR {n}" for n in numbers.split(", ") if not adr_file(n)]
-            if label and not re.search(rf"(?:\*\*|\| ){label}\b", decisions):  # D1 in bold, D2 to D5 in the table
-                bad.append(f"{path.relative_to(ROOT)}: {label}")
         for number, target in LINKED.findall(text):
             cited += 1
             if Path(target).name != adr_file(number):

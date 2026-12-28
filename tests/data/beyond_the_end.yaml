@@ -5,7 +5,8 @@
 # On the back on a box 0.7 m high, held by the back (the pelvis, the spine and the shoulder blades rest on its top):
 # the left knee drawn up to the chest (hip 105, knee 125), the right thigh 12 behind the trunk and beyond the box's end,
 # the knee bent 95, the leg hanging. What lies on the box carries the body; the centre of mass lies over the back,
-# 213 mm from the end of the box.
+# 213 mm from the end of the box. And the same pose held by its whole surface, which rolls to rest on what lies over the
+# box, not on the leg that hangs beyond it.
 
 setups:
   long_box:
@@ -25,3 +26,6 @@ poses:
     shin_r: {flexion: 95}
     foot_r: {dorsiflexion: -25}
     upper_arm_r: {flexion: 8}
+  at_rest_leg_over_the_end:
+    base: on_the_back_leg_over_the_end
+    hold: {body: box}

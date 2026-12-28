@@ -1,4 +1,4 @@
-// The way of a figure from what it shows to what was chosen (GLOSSARY.md, "Passage"; docs/adr/viewer-transitions.md). The
+// The way of a figure from what it shows to what was chosen (GLOSSARY.md, "Passage"; ADR 58). The
 // pose chosen is the figure's at once; what is drawn starts where the figure was, as fast as it was moving, and what
 // is missing goes away over a moment (engine/glide.ts). The joints turn the short way. The body as a whole goes the way
 // of a screw, the one turn about one axis, with a shift along it, that takes one place to the other: a figure lying down

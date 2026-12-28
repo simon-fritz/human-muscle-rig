@@ -116,7 +116,7 @@ shots:
   - {name: ring_hang_q, pose: ring_hang, view: [145, 8], highlight: {groups: [lats, forearm_flexors, shoulders]}}
   - {name: ring_support_q, pose: ring_support, view: [35, 8], highlight: {groups: [chest, shoulders]}}
 
-# The lighter model (ADR 13): normal view only, framed round its own surface, placed as the full model.
+# The lighter model (ADR 13.1): normal view only, framed round its own surface, placed as the full model.
 lite:
   - {name: lite_rest_front, view: [0, 5]}
   - {name: lite_rest_back, view: [180, 5]}

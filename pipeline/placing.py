@@ -1,4 +1,4 @@
-"""Where a posed figure stands: on the floor, or where its holds keep it (ADR 15, 41).
+"""Where a posed figure stands: on the floor, or where its holds keep it (ADR 10, 41).
 
 `placement` turns and moves the root for one frame, `rest` lays a figure down on a plane, and `place_pose` and
 `place_clip` do it for a pose or a whole clip, bending the limbs that reach (limbs.py) and carrying the body over what
@@ -105,6 +105,8 @@ def placement(skeleton, layers, local_q, lift=0.0, held=(), near=(0.0, 0.0, 0.0)
 
 
 REST_TOUCH = 1e-6  # metres: a vertex this near the plane touches it while a lying figure rolls
+# metres: `rest` rolls a figure on the vertices that come this near the plane and the lowest one of every square so wide
+REST_NEAR, REST_WIDE = 0.003, 0.05
 REST_STEPS = 100  # rolls at most; each brings one more vertex down, and a figure lying on its trunk rests within ten
 
 
@@ -114,13 +116,13 @@ def lying(skeleton, held):
     if len(held) != 1:
         return False
     anchor, target = held[0]
-    whole = anchor.joint is None and len(anchor.region) == len(skeleton.names)
-    return whole and target.kind == "plane" and target.direction[1] > 1 - 1e-9
+    return anchor.whole(skeleton) and target.kind == "plane" and target.direction[1] > 1 - 1e-9
 
 
 def rest(skeleton, layers, local_q, anchor, target, near=(0.0, 0.0, 0.0)):
     """Turn (quaternion) of the root and root translation (3,) of a figure lying on the level plane of `target` with
-    the surface of `anchor` (every vertex of its region): where it comes to rest, as a body settles.
+    the surface of `anchor` (every vertex of its region): where it comes to rest, as a body settles. On a box what lies
+    over it as the figure is set down carries it: a leg beyond its end hangs.
 
     Set down on its lowest point in the tilt its own angles give it, the figure rolls about the point of what touches
     the plane that lies nearest its centre of mass seen from above, or about the edge of it on which that point lies,
@@ -128,15 +130,46 @@ def rest(skeleton, layers, local_q, anchor, target, near=(0.0, 0.0, 0.0)):
     within the convex hull of what touches (every vertex within REST_TOUCH of the plane) seen from above. The root
     stays above `near`, at the height that keeps the lowest vertex on the plane. Worked out from the frame's own
     tilt, never from the frame before, a pose rests the same way in every frame of a clip, and a loop closes.
+
+    It rolls on few of the vertices (`_rolled`), those that lie low; where another one would have touched the plane on
+    the way, once more with that.
     """
 
     near = np.asarray(near, float)
     world = pose.world_matrices(skeleton, local_q, near)
-    P = anchor.surface(skeleton, layers, world)
-    c = masses.segments(skeleton).centre(world)
-    height = float(target.point[1])
-    R, T = np.eye(3), np.array([0.0, height - P[:, 1].min(), 0.0])  # the figure's move so far: x -> R x + T
-    P, c = P + T, c + T
+    c, height = masses.segments(skeleton).centre(world), float(target.point[1])
+    held, matrices = anchor._held(skeleton, layers), pose.skin_matrices(skeleton, world)
+    P = held.posed(matrices)
+    on = target.over(P)
+    on = np.flatnonzero(on if on.any() else ~on)  # beside the box altogether: on its plane, as the checks say
+    x, y, z = every = P[on].T
+    low = y - y.min()
+    squares = ((x - x.min()) / REST_WIDE).astype(int) + 1000 * ((z - z.min()) / REST_WIDE).astype(int)
+    lowest = np.full(squares.max() + 1, np.inf)
+    np.minimum.at(lowest, squares, low)
+    some, missed = low == lowest[squares], True
+    while missed:
+        some |= low < REST_NEAR
+        rolling = np.flatnonzero(some)
+        rolling = np.resize(rolling, -(-len(rolling) // 16) * 16)  # BLAS rounds the rows left over in its own way
+        moves, stopped = _rolled(held.skinned(on[rolling], matrices), c, height)
+        low = np.min([R[1] @ every + T[1] for R, T in moves], axis=0) - height
+        if stopped:  # another vertex may lie that way: on all of them
+            low[:] = 0.0
+        missed = (low < REST_TOUCH + 1e-9)[~some].any()
+    R, T = moves[-1]
+    o = skeleton.offsets[0] + near  # the root joint where the figure was set down
+    root = near + R @ o + T - o
+    root[[0, 2]] = near[[0, 2]]
+    return pose.mat_quat(R), root
+
+
+def _rolled(P, c, height):
+    """The moves (R, T), x -> R x + T, that set points P (n, 3) with the centre of mass c down on the level plane at
+    `height` and, one roll after the other, bring them to rest (`rest`), and whether they end where no point lies the
+    way it rolls."""
+    R, T = np.eye(3), np.array([0.0, height - P[:, 1].min(), 0.0])
+    P, c, moves = P + T, c + T, [(R, T)]
     for _ in range(REST_STEPS):
         touching = P[:, 1] < height + REST_TOUCH
         tip = _tip(_hull(P[touching][:, [0, 2]]), c[[0, 2]])
@@ -151,7 +184,7 @@ def rest(skeleton, layers, local_q, anchor, target, near=(0.0, 0.0, 0.0)):
         u, w = (P - p) @ out, P[:, 1] - height
         beyond = (u > 1e-12) & ~touching
         if not beyond.any():
-            break
+            return moves, True
         angle = float(np.arctan2(w[beyond], u[beyond]).min())  # the turn that brings the first of them down
         step = pose.qmat(pose.quat(np.cross([0.0, 1.0, 0.0], out), np.degrees(angle)))
         P, c, R, T = (P - p) @ step.T + p, step @ (c - p) + p, step @ R, step @ (T - p) + p
@@ -159,10 +192,8 @@ def rest(skeleton, layers, local_q, anchor, target, near=(0.0, 0.0, 0.0)):
         P[:, 1] += down
         c[1] += down
         T[1] += down
-    o = skeleton.offsets[0] + near  # the root joint where the figure was set down
-    root = near + R @ o + T - o
-    root[[0, 2]] = near[[0, 2]]
-    return pose.mat_quat(R), root
+        moves.append((R, T))
+    return moves, False
 
 
 def _hull(points):
@@ -247,7 +278,7 @@ def _hand(skeleton, limb, fixed, written, world):
     if kind == "line":
         keep = ((turn.T @ source.direction, source.direction),)
     elif source is not anchors.PIN and source.tilt is not None:  # on a ring, which turns with the hand: none (ADR 40)
-        keep = ()
+        keep = ()  # kept in part, the turn bent wrists past their range
     elif kind == "plane" and target.kind == "plane":
         keep = ((turn.T @ target.direction, target.direction),)
     else:
@@ -266,10 +297,9 @@ def place_pose(m, motion, name):
     A pin holds nothing here: there is no key before the pose that could have left the anchor anywhere.
     """
     q, lift = motion.local(name)
-    hold = anchors.pose_hold(motion, name)[1] or {}
-    fixed = [
-        (anchor, target) for anchor, target in anchors.held(hold, motion.anchors).items() if target is not anchors.PIN
-    ]
+    setup, hold = anchors.pose_hold(motion, name)
+    targets = anchors.held(hold or {}, motion.anchors, motion.setups.get(setup))
+    fixed = [(anchor, target) for anchor, target in targets.items() if target is not anchors.PIN]
     reach = anchors.pose_reach(motion, name)
     turn, root = placement(m.skeleton, m.layers, q, lift, fixed, soft=held_by(m.skeleton, reach, dict(fixed)))
     bent = legs(m.skeleton, reach, fixed, pose.world_matrices(m.skeleton, pose.turned(q, turn), root), dict(fixed))
@@ -290,8 +320,8 @@ def place_clip(m, motion, name, rotations, lift):
     with the legs and arms that reach bent to their held feet and hands, the hands on rings that move where the rings
     are in each frame (`ring_targets`), and turned where gravity places its keys (`clip_plumb`)."""
     setup, written = anchors.clip_holds(motion, name)
-    holds = [(h["time"], anchors.held(h["hold"], motion.anchors)) for h in written]
     setup = motion.setups.get(setup, {})
+    holds = [(h["time"], anchors.held(h["hold"], motion.anchors, setup)) for h in written]
     moves = [anchors.held(anchors.ring_targets(written, setup, f), motion.anchors) for f in range(len(rotations))]
     reach = [(r["time"], r["reach"]) for r in anchors.clip_reach(motion, name)]
     timeline = []

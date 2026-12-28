@@ -1,0 +1,127 @@
+# Builds the model with a change and checks it, by the commands used at home: on main both bodies, for a pull request the
+# one that its labels "male" and "female" name, without a label the male one. What fails stands in the summary of the
+# run, and the viewer's pictures of it, before beside after, are attached there.
+name: Model
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - pipeline/**
+      - catalog/**
+      - rig/**
+      - schema/**
+      - motion/**
+      - tests/**
+      - tools/**
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/model.yml
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: model-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+env:
+  PIPELINE_JOBS: 3 # every core of the runner
+  PIPELINE_GPU: 0 # it has no graphics card to count on,
+  PIPELINE_REALITYKIT: 0 # and RealityKit draws on nothing else
+
+jobs:
+  model:
+    name: ${{ matrix.body == 'male' && 'build and checks' || 'build and checks (female)' }}
+    if: github.event.action != 'labeled' || github.event.label.name == 'male' || github.event.label.name == 'female'
+    strategy:
+      fail-fast: false
+      matrix:
+        body: >-
+          ${{ fromJSON(github.event_name != 'pull_request' && '["male", "female"]'
+          || github.event.action == 'labeled' && format('["{0}"]', github.event.label.name)
+          || !contains(github.event.pull_request.labels.*.name, 'female') && '["male"]'
+          || contains(github.event.pull_request.labels.*.name, 'male') && '["male", "female"]'
+          || '["female"]') }}
+    runs-on: macos-latest # tests/data/record.json holds what a Mac measures
+    timeout-minutes: 90
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Install Node packages
+        run: |
+          npm install --global --allow-scripts=pnpm "$(jq -r .packageManager package.json)"
+          pnpm install --frozen-lockfile
+      - name: Install the browser
+        run: pnpm exec playwright install --only-shell chromium
+      - name: Install Python packages
+        run: pipx install uv && uv sync --locked
+      - name: Restore the last build of main # only what a change touches is made anew
+        uses: actions/cache/restore@v6
+        with:
+          path: &kept |
+            .cache/sources
+            build
+            unreleased
+          key: model-${{ matrix.body }}-${{ github.sha }}
+          restore-keys: model-${{ matrix.body }}-
+      - name: Download the source data
+        run: gh release download v1.1.0 --skip-existing --dir .cache/sources --pattern "*obj_99.zip" --pattern "*.txt"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Keep the pictures of main
+        run: |
+          cd build/${{ matrix.body == 'female' && 'female/' || '' }}renders 2> /dev/null || exit 0
+          rm -rf before
+          [ ! -d web ] || cp -R web before
+      - name: Build the male model first # hers is made from it
+        if: matrix.body == 'female'
+        run: uv run --no-sync python -m pipeline all --no-runtime --only budgets
+      - name: Build and check the model
+        run: uv run --no-sync python -m pipeline all --body ${{ matrix.body }} 2>&1 | tee checks.log
+      - name: Check the public moves
+        if: ${{ !cancelled() }}
+        run: uv run --no-sync python -m pipeline motion ${{ matrix.body == 'male' && 'motion' || 'motion/female' }} --body ${{ matrix.body }} 2>&1 | tee moves.log
+      - name: Run the tests
+        if: ${{ !cancelled() && matrix.body == 'male' }}
+        run: uv run --no-sync python -m pipeline test 2>&1 | tee tests.log
+      - name: Run the tests of the female body
+        if: ${{ !cancelled() && matrix.body == 'female' }}
+        run: uv run --no-sync pytest -q -k "female or test_shape or test_carry" 2>&1 | tee tests.log
+      - name: Write the failure summary
+        if: failure()
+        run: |
+          {
+            echo "## Failed checks"
+            for log in *.log; do
+              if lines=$(grep -E "^(FAIL|E  )" "$log"); then
+                printf '\n**%s**\n\n```text\n%s\n```\n' "${log%.log}" "$(cut -c1-700 <<< "$lines" | head -60)"
+              fi
+            done
+            echo "A step that stopped without such a line says why at the end of its log. The pictures before and after are attached below."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the pictures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.body }}
+          path: build/${{ matrix.body == 'female' && 'female/' || '' }}renders/contact
+          retention-days: 14
+      - name: Save this build for pull requests
+        uses: actions/cache/save@v6
+        if: ${{ github.ref == 'refs/heads/main' && !cancelled() }}
+        with:
+          path: *kept
+          key: model-${{ matrix.body }}-${{ github.sha }}

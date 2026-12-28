@@ -1,6 +1,6 @@
 # Range of motion of the named rotations in joints.yaml, in degrees from the rest pose: what a healthy, trained body can
-# take. The numbers come from the literature (ADR 22 has the sources); the end of a range that the model's surface set
-# says so.
+# take. The numbers come from the literature (docs/sources.md, "The limits of the joints"), the slopes between measured
+# angles are set; the end of a range that the model's surface set says so.
 #
 # These are not part of the rig: changing them never changes geometry or skin weights. The pipeline exports them with
 # the joints (`limits`, `jointRules`, `contact`), checks that every pose and clip frame stays inside them and that the
@@ -58,7 +58,7 @@ limits:
     rotation: {limit: [-46, 46], easy: [-36, 36]}
 
   shoulder:
-    # The collarbone of a hanging arm can be pushed up by 25 +- 5 and drawn down by 14 (ADR 22); overhead a hang turns it
+    # The collarbone of a hanging arm can be pushed up by 25 +- 5 and drawn down by 14; overhead a hang turns it
     # up by some 20 past where the arm's own muscles hold it, which brings the shoulder joint up by 9 cm in all.
     elevation: {limit: [-10, 25], easy: [-5, 12]}
   scapula:
@@ -112,7 +112,7 @@ limits:
     abduction: {limit: [-30, 90], easy: [-20, 45]}
     # Inward to 60 for a back leg at 90/90 (bent 80 and 70 out: its shin lies on the floor from about 60 in, 50 mm in it
     # at 50); bent 72 and 75 out, 60 in lifts it off the floor (ADR 39). Bent 150 and turned 60 in, tensor fasciae
-    # latae keeps 0.28 of its volume (ADR 31).
+    # latae keeps 0.28 of its volume.
     rotation: {limit: [-60, 60], easy: [-30, 40]}
   shin:
     flexion: {limit: [-5, 160], easy: [0, 140]}
@@ -138,7 +138,7 @@ limits:
 #             less: the share of a half-axis that is lost by how far, as a share of its range, another rotation is gone
 # until       the rule is not asked from there on
 #
-# The arm is taken by three angles of its own, whatever rotations give them (docs/INTEGRATION.md, Limits):
+# The arm is taken by three angles of its own, whatever rotations give them (docs/integration/limits.md):
 # `lift` 0 hanging, 90 level, 180 overhead; `plane` 0 out to the side, 90 forward, -90 behind, 135 across the chest;
 # `turn` 0 with the bent forearm level (forward for an arm out to the side, inward for one in front), outward positive.
 # `rhythm` is what the shoulder rhythm turns the blade up.
@@ -227,7 +227,7 @@ together:
     by: upper_arm.lift
     at: [148, 172, 180]
     max: {easy: [140, 60, 33], limit: [150, 150, 123]}
-  blade_up:            # the blade's own angle and the rhythm's together; beyond it the blades fold (ADR 22)
+  blade_up:            # the blade's own angle and the rhythm's together; beyond it the blades fold
     of: scapula.upward + upper_arm.rhythm
     max: {easy: 55, limit: 60}
   blade_shrug:         # a raised arm lifts the shoulder
@@ -297,7 +297,7 @@ contact:
     neck: {joint: neck_01, ends: [[0, 1.366, 0.068], [0, 1.429, 0.076]], radius: 0.034}
     head: {joint: head, ends: [[0, 1.514, 0.100], [0, 1.564, 0.067]], radius: 0.077}
     upper_arm: {along: [upper_arm, forearm], from: 0.1, to: 1, radius: 0.039}
-    forearm: {along: [forearm, hand], from: 0, to: 0.95, radius: 0.034}
+    forearm: {along: [forearm, hand], from: 0, to: 0.95, radius: 0.035}
     hand: {along: [hand, middle_01], from: 0.2, to: 1, radius: 0.030}
     fingers: {along: [middle_01, middle_02], from: 0, to: 1, radius: 0.012}
     fingertips: {along: [middle_02, middle_03], from: 0, to: 1.5, radius: 0.012}

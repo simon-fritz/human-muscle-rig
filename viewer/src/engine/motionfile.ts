@@ -483,7 +483,8 @@ export function open(
   for (const pose of mine) {
     const spec = resolvedPoses[pose];
     const where = `pose ${pose}`;
-    const shown = spec.hold && holdOf(spec.hold, spec.setup ? setups[spec.setup].props : [], anchors);
+    const props = spec.setup ? setups[spec.setup].props : [];
+    const shown = spec.hold && holdOf(spec.hold, props, anchors);
     if (shown && spec.lift)
       throw new Error(`${where}: \`lift\` belongs to the floor rule; with \`hold\` it means nothing`);
     const legs = spec.reach ? reaching(holds, spec.reach, shown, where, false) : [];
@@ -491,7 +492,7 @@ export function open(
     lazily(placed, pose, () => {
       holds.define(places);
       const q = rig.solve(spec.angles ?? {});
-      const at = holds.pose(q, shown ?? {}, spec.lift ?? 0, legs, spec.plumb);
+      const at = holds.pose(q, shown ?? {}, spec.lift ?? 0, legs, spec.plumb, props);
       return {
         rotations: toRotations(rig, at.rotations ?? turned(q, at.turn)),
         rootTranslation: at.root,

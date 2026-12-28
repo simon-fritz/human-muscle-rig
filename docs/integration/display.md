@@ -31,7 +31,7 @@ The samples for three.js and RealityKit are in [the guide](../INTEGRATION.md#hig
 
 ## Camera
 
-Where an app lets its user turn and zoom the figure, the release is reviewed over this range (`pipeline closeups`, [ADR 23](../adr/23-app-views-closeups-and-outline-cuts.md)), and outside it nobody has looked:
+Where an app lets its user turn and zoom the figure, the release is reviewed over this range (`pipeline closeups`, [ADR 23](../adr/23-judged-in-the-views-an-app-gives.md)), and outside it nobody has looked:
 
 | | Closest | Farthest |
 |---|---|---|

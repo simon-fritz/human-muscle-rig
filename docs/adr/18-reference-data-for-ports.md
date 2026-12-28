@@ -1,3 +1,9 @@
-# 18. Reference data for ports
+# 18. Ports are tested against the pipeline's own values
 
-`human-muscle-rig.ports.json` (`files.ports`), written by `pipeline/ports.py` from the pipeline's own values (a test rewrites it byte for byte), lets a port find which rule it got wrong. It holds the input as a motion file and, per case, every step's result (spelled angles, solved rotations, the turn, the placed pose; for clips the sampled frames, the timelines and the placed frames), each step fed by the file's value of the step before. It is self-contained: computed from its own `motion`, the examples it builds on resolved inside. How a port reads it: [Testing a port](../integration/testing-a-port.md). Left out: `hang`, and the lighter model (placement runs on the full one).
+Accepted 2026-11-25
+
+An app that writes the pose rules in its own language cannot tell which rule it got wrong by looking at the figure.
+
+**Decision.** The release carries a reference file that the pipeline writes from its own values. It holds an input motion file and the result of every step of posing it. Each step starts from the file's value of the step before. It is self-contained. The integration guide says how to read it.
+
+**Consequences.** A new or changed pose rule needs a case in the file. Steps that only the pipeline computes are left out, and so is the lighter model, since placement runs on the full one.

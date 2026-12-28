@@ -15,14 +15,14 @@ FILES = {"full": {"glb": f"{NAME}.glb", "glbMeshopt": f"{NAME}.meshopt.glb", "us
          "lite": metadata.lite_files(NAME)}  # fmt: skip
 VALIDATOR = ROOT / "tools" / "validate-gltf.mjs"
 # limits for a release build: the figure's files, and those beside them (ADR 45) by their entry in the metadata
-# four layers, and a part for each limb whose shapes no other needs (ADR 46): muscles of arms and legs, tendons of legs
+# four layers, and a part for each limb whose shapes no other needs (ADR 62): muscles of arms and legs, tendons of legs
 BUDGET = {"triangles": 215_000, "joints": 128, "influences": 4, "draw_calls": 10,
           "glb_mb": 9.0, "glb_meshopt_mb": 2.1, "usdz_mb": 9.0}  # fmt: skip
 BESIDE = {
     "face": {"triangles": 50_000, "draw_calls": 4, "glb_mb": 1.8, "glb_meshopt_mb": 0.35, "usdz_mb": 1.1},
     "complete": {"triangles": 265_000, "draw_calls": 10, "glb_mb": 10.8, "usdz_mb": 10.1},
 }
-# the lighter model (ADR 2, D5); GLB 2.6 MB by the owner for the cut outlines (ADR 23); meshopt GLB and USDZ hold the
+# the lighter model (ADR 13.1); GLB 2.6 MB by the owner for the cut outlines (ADR 23); meshopt GLB and USDZ hold the
 # example clips on the full model's skeleton (ADR 4.7)
 LITE_BUDGET = {"triangles": 45_000, "joints": 128, "influences": 4, "draw_calls": 1,
                "glb_mb": 2.6, "glb_meshopt_mb": 0.9, "usdz_mb": 5.0, "usdz_noclips_mb": 3.0}  # fmt: skip

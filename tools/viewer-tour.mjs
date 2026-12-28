@@ -7,7 +7,7 @@
 // The shade on the figure is held against the one baked into the model.
 // Any error of the page fails it.
 // CI runs it on the viewer with the model of the last release and the moves made for that one, before they go online
-// together (docs/adr/viewer-hosting.md).
+// together (ADR 56).
 // Usage: node tools/viewer-tour.mjs   (VIEWER_BUILT=1: the viewer as it lies in viewer/dist/; VIEWER_LIBRARY=<folder>:
 // with the poses and clips of a library instead of the repository's own)
 import { PUBLIC_MOVES } from "./body.mjs";

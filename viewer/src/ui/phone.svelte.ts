@@ -1,4 +1,4 @@
-// A phone, a small screen worked by touch, gets a layout of its own (docs/adr/viewer-phone.md): the class `phone` on the
+// A phone, a small screen worked by touch, gets a layout of its own (ADR 49): the class `phone` on the
 // page turns styles/phone.css on, which hides what a phone has no room or no use for; a component asks `phone.on` where
 // something else takes a part's place.
 

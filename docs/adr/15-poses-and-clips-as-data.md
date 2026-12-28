@@ -1,11 +1,20 @@
-# 15. Poses and clips as data
+# 15. Poses and clips are data
 
-- **Format:** JSON is the public form ([`schema/motion.schema.json`](../../schema/motion.schema.json), [Motion files](../integration/motion-files.md)); the repo's YAML keeps the short, flat form, which reads well with comments and is what Copy angles writes. `motionfile.load` reads both, `motionfile.public_form` and `short_form` convert, and JSON must be in the public form, so that every JSON file the pipeline takes is one Swift reads. Rejected: the YAML in the public form; the short form in JSON.
-- **Swift:** synthesized `Codable` needs fixed keys and one type per value, hence `angles` and `chains`, keys and targets as objects, `checkAt`, and `public` in the YAML only; unknown keys are ignored, so a new keyword is an optional property.
-- **The examples** ship as `human-muscle-rig.motion.json` (`files.motion`), not in the metadata (another form for keys, templates loaded with the contract, two schemas). `hang` is the pipeline's alone (it needs the body to rest against), so an example carries its result as angles; `pass` stays on the keys (`Motion.sample`, the runtime's `sample`).
-- **`motion/`** holds moves beyond the examples, as files in the public form. The examples show and test the rig: they are in every model file and go through every check on both bodies, so each costs size and time, and the 17 clips here, about 3,500 frames, would take the compressed lighter GLB from 0.61 to about 1.3 MB against a budget of 0.65. As files of their own they cost neither and are templates as well. They are written for the model built here; while the last release has another skeleton, `motion/released/` keeps them as that one takes them, and with them, in its `basics.json`, the examples in the form they have here by now, for the viewer online ([Hosting](viewer-hosting.md)). Nothing in that folder is edited or baked again. The frames of their clips lie baked beside them for both bodies (`tools/bake-motion.mjs`, which stops where a check of `pipeline motion` fails; they are carried to the female body as they are and pass there too), as the browser would place a long one for the better part of a minute; the viewer leaves out frames baked on another skeleton than the model's and places them itself. A pose that is only a step of the clips says so (`step`), and no list shows it. The moves say which muscles they use and how hard these work as the clip goes on (`use`, `effort`, [ADR 11](11-roles-and-stretch.md)); a stretch that no muscle has to work in says that too.
-- **`pipeline motion <file or folder> [--blender] [--out]`** reads the files on top of `rig/motion/`, bakes, checks and renders only what they define into `build/motion/<stem>/`, never the release files, with the release's checks and limits except "limits hold" and "cells and patches seen", which judge the model. It runs in two halves (`bake.py`): `solve` places and bakes and writes `baked.json`, `motion.json` and the clips' files; `check` runs the check run over the placed motion ([ADR 4.6](04.6-verification.md), the checks `bake.CHECKED`) and renders. `hand_on` writes what the first hands the second (the models by name, in the same bytes for the same values) and `taken` reads it, so that a caller that keeps results can record each half by itself ([ADR 4.5](04.5-pipeline.md)) and leave the checks standing when the first half runs again and hands on the same.
-- **Checking a clip** takes work linear in its frames, most of it the rays from outside, then the stretch. The stretch poses a frame once for all its paths and the rays measure frames that pose the body alike once ([ADR 4.5](04.5-pipeline.md)); nothing is thinned out, and `tests/test_stretch.py` and `tests/test_rays.py` count the posings, face tests and measures per frame. The stage durations `pipeline` prints use `time.monotonic()`, which does not count a laptop's sleep as the wall clock does.
-- **Fitted to the shoulder:** moves and examples keep the form of the movement they show (legs, trunk, head and times) when the shoulder changes, and only the arms and the shoulders are fitted again, over all frames of a clip together, to the places the hands hold. Elsewhere a pose gives way only where a rule between the joints forbids it, by the least that satisfies it: the pelvis tips forward under a thigh stretched back with the knee fully bent and in the front split, and two thighs that swung through each other pass side by side.
-- **Known:** the stretch bound 2.5 is the build's; a random pose within the limits can pass it.
-- **Open:** props beyond boxes, cylinders, rings and a band ([ADR 40](40-rings-and-a-band.md)); files for a new setup. `hop` or `lift` with holds stay refused ([ADR 10](10-equipment-and-anchoring.md)).
+Accepted 2026-11-24
+
+People write poses and movements by hand or in the viewer. The pipeline and apps in Swift read them.
+
+**Decision.**
+- A pose or clip is data in a motion file. The public form is JSON with a schema that Swift decodes directly.
+- The repository's own YAML may use a shorter form.
+- The examples ship in a motion file of their own.
+- Other moves live in `motion/`, outside the model files. They pass the same checks, except those that judge the model itself.
+- A check looks at every frame of a clip.
+- When the shoulder changes, a move keeps its form. Arms and shoulders are fitted again to where the hands hold.
+
+**Rejected.**
+- One form for both JSON and YAML: each loses what its readers need.
+- The examples inside the metadata: every app would load them with its contract.
+- Every move as an example: each adds size to every model file and time to every check.
+
+**Consequences.** A new keyword must be an optional property. Only the pipeline works out limbs that hang by gravity, so the examples carry the resulting angles.

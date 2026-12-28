@@ -45,7 +45,7 @@ const [before, after] = [steps[Math.floor(share)], steps[Math.ceil(share)]];
 const intensity = (before + (after - before) * (share % 1)) / 100;
 ```
 
-Paint with it as the clip plays; some fifteen times a second are enough. The colours run from almost the grey of the muscles then, not from the light colour of the table, so that a muscle at rest looks at rest and lights up as it works (`roleColor` with `atWork` in `viewer/src/engine/roles.ts`). The numbers are estimated from the movement, not measured: [ADR 11](../adr/11-roles-and-stretch.md) says how, and where they are weak.
+Paint with it as the clip plays; some fifteen times a second are enough. The colours run from almost the grey of the muscles then, not from the light colour of the table, so that a muscle at rest looks at rest and lights up as it works (`roleColor` with `atWork` in `viewer/src/engine/roles.ts`). The numbers are estimated from the movement on the male body, not measured ([ADR 11](../adr/11-roles-and-stretch.md)). They are least sure for the lower trapezius, the rotator cuff, the side of the deltoid, the wrist and feet against a wall; biceps and abdominals come out too weak beside chest and shoulder.
 
 ## The stretch of a pose
 
@@ -78,4 +78,4 @@ The intensity of a stretch is how far it lies beyond the threshold: (ratio − `
 
 `wrap.side` is the direction halfway between the two points seen from the joint at rest, and turns with half the joint's rotation, as the tissue round it does. While it lies towards the short way between the two points (f at least 0.1), the path takes the short way: straight, or round the sphere where the straight line would cut it. Once it has turned behind (f at most −0.1), the path goes from one point via the side to the other, round the outside of the bend. In between the angle blends linearly, so the length changes continuously with the pose (short of a joint turned half round from rest, where its half rotation has two answers). The root translation does not matter.
 
-A ratio compares a structure with itself; between two structures it says nothing about which stretch is felt more. Paths are lines, so a fan-shaped muscle and a long one read less than their most stretched part ([ADR 11](../adr/11-roles-and-stretch.md)).
+A ratio compares a structure with itself; between two structures it says nothing about which stretch is felt more. Paths are lines, so a fan-shaped muscle and a long one read less than their most stretched part. Rectus femoris counts as stretched only with the knee bent, the short head of the biceps does not feel the elbow, and a path that ends close to a joint's axis, as at the wrist, hardly reads.

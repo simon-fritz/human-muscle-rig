@@ -14,7 +14,7 @@ ARMS = {
     for arm in ({"flexion": 120}, {"flexion": 150}, {"flexion": 180}, {"abduction": 120},
                 {"abduction": 150, "rotation": 45}, {"abduction": 170, "rotation": 55})
 }  # fmt: skip
-# of a hang only the armpit is judged: the triangle beside the blade shows two ribs in it (ADR 9, known limits)
+# of a hang only the armpit is judged: the triangle beside the blade shows two ribs in it
 HANG = {"upper_arm": {"flexion": 157, "abduction": -6, "rotation": -6}, "shoulder": {"elevation": 21}}
 BEHIND = ({"azimuth": 150, "elevation": 0}, {"azimuth": 180, "elevation": 0}, {"azimuth": 210, "elevation": 0},
           {"azimuth": 180, "elevation": 25})  # fmt: skip

@@ -109,6 +109,7 @@ def test_the_cases_use_every_rule():
     ]
     assert {t["kind"] for hold in holds for t in hold.values()} == {"point", "line", "plane", "pin"}
     assert len({t["prop"] for hold in holds for t in hold.values() if t["kind"] == "plane"}) > 1
+    assert any(hold.get("body", {}).get("prop") not in (None, "floor") for hold in holds)  # at rest on a box
     resting = [meta["anchors"][a] for a in data["surfaces"]["points"] if a != "floor"]
     assert any("joint" not in a for a in resting) and any("within" in a for a in resting)
     assert any("hold" not in p for p in poses.values()) and any(spec.get("lift") for spec in written.values())

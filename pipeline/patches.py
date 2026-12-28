@@ -625,7 +625,7 @@ def _whole(layer, face_cell, groups, lattice, least, seams=False, alike=None):
 
 def _along(layer, face_cell, groups, lattice, least, seams=False, alike=None, weight=None):
     """`layer` and its face cells with the faces of each group cut along the borders between their cells, so that an
-    outline is a smooth line across the faces rather than a path along their edges (ADR 19).
+    outline is a smooth line across the faces rather than a path along their edges (ADR 23).
 
     groups: [(right faces, left faces)] of each paired covering on the outside (or of two that are ONE_SHEET), the left
     side the mirror image of the right. Each corner of a right face takes the cell that covers most round it (the

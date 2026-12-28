@@ -273,7 +273,8 @@ def write_clip_files(m, clips, meta, out=DIST):
 class Release:
     """The models of a build and what was worked out on them."""
 
-    rigged: model.Model  # as model.build makes it: placement, stretch paths and metadata are worked out on it
+    rigged: model.Model  # as model.build makes it: placement, stretch paths and metadata are worked out on it, as
+    # the copies of vertices on the patches' borders would join the samples of floor and contact
     full: model.Model  # the same with the patches cut in, as written to the files
     lite: model.Model  # the lighter model with its patches
     clips: list  # sample_clips on the rigged model

@@ -5,7 +5,7 @@ prints a table and fails loudly.
 
 The skinning checks hold independent implementations (OpenUSD's UsdSkel, Blender's glTF importer,
 three.js, RealityKit) to the reference positions in build/verify/reference.json. Most checks run on both
-models, the full one and the lighter one (`variant` "full" or "lite", ADR 13.7).
+models, the full one and the lighter one (`variant` "full" or "lite", ADR 13.1).
 
 The checks live in checks/, a module per area. The names other code reads as verify.X (tests, bake, space, an
 outside build) stay importable from here, hence the noqa.
@@ -451,7 +451,7 @@ def run(
     measure_record=True,
     include_runtime=True,
 ):
-    """The check run over the release files (Files): RUN, on both models where it applies (ADR 13.7); `release` is
+    """The check run over the release files (Files): RUN, on both models where it applies (ADR 13.1); `release` is
     build.Release; `rendered`, when given, runs before the first check that reads the renders and the reports of the
     tools outside Python.
 
