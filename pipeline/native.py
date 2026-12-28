@@ -9,6 +9,7 @@ import ctypes
 import hashlib
 import os
 import platform
+import shutil
 import subprocess
 import threading
 from pathlib import Path
@@ -18,8 +19,10 @@ import numpy as np
 from . import trace
 from .paths import CACHE
 
+# the first of these the machine has: MinGW on Windows brings gcc and no cc
+COMPILERS = ("cc", "gcc", "clang")
 # a product and a sum are rounded each by itself, as in NumPy
-COMPILE = ("cc", "-O3", "-ffp-contract=off", "-fPIC", "-shared")
+COMPILE = ("-O3", "-ffp-contract=off", "-fPIC", "-shared")
 WHOLE, REAL = ctypes.c_int64, ctypes.c_double
 WHOLES, REALS = (np.ctypeslib.ndpointer(kind, flags="C_CONTIGUOUS") for kind in (np.int64, np.float64))
 NONE = np.iinfo(np.int64).max  # on a line that meets no face
@@ -29,15 +32,24 @@ NONE = np.iinfo(np.int64).max  # on a line that meets no face
 def compiled(name, function, *takes):
     """`function` of <name>.c, which takes these types, or None where nothing compiles it. Who calls it is recorded as
     reading that file."""
-    source = Path(__file__).with_name(f"{name}.c")
-    made_from = hashlib.sha256(source.read_bytes() + repr((COMPILE, platform.platform())).encode()).hexdigest()
-    made = CACHE / f"{name}-{made_from[:16]}.so"
+    source = Path(__file__).parent / f"{name}.c"
+    compiler = next(filter(None, map(shutil.which, COMPILERS)), None)
+    if compiler is None:
+        return None
+    command = (Path(compiler).stem, *COMPILE)
+    made_from = hashlib.sha256(source.read_bytes() + repr((command, platform.platform())).encode()).hexdigest()
+    made = CACHE / f"{name.replace('/', '-')}-{made_from[:16]}.so"
     try:
         if not made.exists():
             tmp = made.with_name(f".tmp.{os.getpid()}.{threading.get_ident()}.{made.name}")
             made.parent.mkdir(exist_ok=True)
-            subprocess.run([*COMPILE, "-o", tmp, source, "-lm"], check=True, capture_output=True)
-            os.replace(tmp, made)
+            subprocess.run([compiler, *COMPILE, "-o", tmp, source, "-lm"], check=True, capture_output=True)
+            try:
+                os.replace(tmp, made)
+            except OSError:  # Windows, where another thread was first and has it loaded
+                tmp.unlink(missing_ok=True)
+                if not made.exists():
+                    raise
         found = getattr(ctypes.CDLL(str(made)), function)
     except (OSError, subprocess.CalledProcessError):
         return None

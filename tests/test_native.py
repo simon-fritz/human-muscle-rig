@@ -69,7 +69,7 @@ def test_threads_that_ask_first_at_once_each_get_the_compiled_rays(monkeypatch, 
 
 def test_without_a_compiler_numpy_casts_and_scipy_searches(monkeypatch):
     monkeypatch.setattr(gpu, "_card", lambda: None)
-    monkeypatch.setattr(native, "COMPILE", ("no-such-compiler",))
+    monkeypatch.setattr(native, "COMPILERS", ("no-such-compiler",))
     monkeypatch.setattr(native, "compiled", native.compiled.__wrapped__)
     V, F = _scene()[0]
     assert native.cast() is None and native.search() is None
