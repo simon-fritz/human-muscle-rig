@@ -126,7 +126,7 @@ def imap(fn, items, setup=None, args=()):
         yield from pool.imap(fn, items)
 
 
-_thread = threading.local()  # .busy: whether this thread is one of `threads`
+_thread = threading.local()  # .busy: whether this thread is one of `threads`; .pool: those it keeps (`pooled`)
 
 
 def threads(count=None):
@@ -146,12 +146,28 @@ def cores():
     return 1 if getattr(_thread, "busy", False) else jobs()
 
 
+@contextmanager
+def pooled():
+    """While the block runs, every `tmap` of this thread takes the same threads: where thousands of short steps follow
+    one another, starting new ones took a tenth of the time. All of it is recorded for the recordings open now."""
+    if cores() == 1 or getattr(_thread, "pool", None):
+        yield
+        return
+    with threads(cores()) as _thread.pool:
+        try:
+            yield
+        finally:
+            _thread.pool = None
+
+
 def tmap(fn, items, max_workers=None):
     """`fn(item)` in worker threads, in order: zero spawn/pickle overhead for NumPy/SciPy C loops and subprocesses."""
     items = list(items)
     workers = cores() if max_workers is None else min(cores(), max_workers)
     if workers <= 1 or len(items) < 2:
         return [fn(item) for item in items]
+    if max_workers is None and getattr(_thread, "pool", None):
+        return list(_thread.pool.map(fn, items))
     with threads(min(workers, len(items))) as pool:
         return list(pool.map(fn, items))
 
