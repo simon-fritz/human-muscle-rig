@@ -1,6 +1,7 @@
 """Checks on the surfaces as seen: the lighter one closed, neither seen through, every cell and patch seen, and the
 lighter surface following the full one."""
 
+import copy
 import json
 
 import numpy as np
@@ -165,9 +166,12 @@ def check_seen(release, variant, motion, lattice, moving):
 def follower(full, lite):
     """A function of a stack of skin matrices (F, J, 4, 4), on the surfaces (pose.Surface) of the two models. Per
     frame: the share of the lighter vertices that moved more than FOLLOW towards or away from the full model's nearest
-    vertex against the rest pose, the index of the vertex that moved most and how much."""
+    vertex against the rest pose, the index of the vertex that moved most and how much. The lighter model has the full
+    one's weights and none of its shapes (forms.py), so it is asked beside what the weights alone do."""
     from scipy.spatial import cKDTree
 
+    full = copy.copy(full)
+    full.shaped = ()
     rest, near = cKDTree(full.V).query(lite.V)
 
     def follows(stack):
