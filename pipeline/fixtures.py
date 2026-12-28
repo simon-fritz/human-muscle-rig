@@ -179,9 +179,7 @@ def _shot(shot, shown, instances, m, clips, motion, width, height, surfaces=None
     # every renderer frames the same box: centre and height of the posed figure and its equipment, orthographic
     q, root = shot_pose(m, clips, motion, shot)
     matrices = pose.skin_matrices(m.skeleton, pose.world_matrices(m.skeleton, q, root))
-    P = np.concatenate(
-        [pose.skin(la.V.astype(np.float64), la.joints, la.weights, matrices) for la in shown.layers.values()]
-    )
+    P = np.concatenate([pose.skinned(layer, matrices) for layer in shown.layers.values()])
     setup = shot_setup(clips, motion, shot)
     lo, hi = extent(P, motion.setups.get(setup, {}))
     span = max(hi[1] - lo[1], (hi[0] - lo[0]) * height / width, (hi[2] - lo[2]) * height / width)

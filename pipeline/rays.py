@@ -270,6 +270,13 @@ def joined(m):
     )
 
 
+def placed(m, matrices):
+    """The points of `joined` in a pose, with what it takes of the shapes."""
+    from . import pose  # here, not above: see `measured`
+
+    return np.concatenate([pose.skinned(layer, matrices) for layer in m.layers.values()])
+
+
 _posing = {}  # in a worker of `casting`: the surfaces it poses
 
 

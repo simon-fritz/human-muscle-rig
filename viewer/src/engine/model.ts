@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { Forms } from "./forms";
 import { type Head, type Meta, type Mode, type Pose, type Quat, type Variant, type Vec3, withoutOn } from "./meta";
 import { shaded } from "./occluded";
 import { SOFT_LAYERS } from "./palette";
@@ -43,6 +44,8 @@ export interface Model {
   root: THREE.Bone;
   mixer: THREE.AnimationMixer;
   clips: Map<string, THREE.AnimationClip>;
+  /** What moves its vertices beside the bones, for the bones as they stand. */
+  forms?: Forms;
 }
 
 /** The skinned meshes of a GLB in their order. */
@@ -142,6 +145,9 @@ export async function loadModel(
 
   const layers: Record<string, ModelLayer> = {};
   gltf.scene.updateMatrixWorld(true);
+  const boneByName = new Map(skinned[0].skeleton.bones.map((b) => [b.name, b]));
+  const meshes = new Map(skinned.map((mesh, i) => [byIndex[i].id, mesh]));
+  const forms = !lite && meta.shapes && new Forms(meta.shapes, meta.layers, meshes, boneByName);
   skinned.forEach((mesh, i) => {
     const materials = makeMaterials(palette, veilPalette, lite?.doubleSided);
     if (lite) mesh.userData.line = LITE_LINE;
@@ -151,12 +157,13 @@ export async function loadModel(
   const bones: THREE.Bone[] = [];
   gltf.scene.traverse((o) => o instanceof THREE.Bone && bones.push(o));
   const rest = bones.map((b) => ({ p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() }));
-  const boneByName = new Map(bones.map((b) => [b.name, b]));
   const root = boneByName.get(meta.joints.find((j) => j.parent === null)!.name)!;
 
   const mixer = new THREE.AnimationMixer(gltf.scene);
+  for (const clip of gltf.animations)
+    clip.tracks = clip.tracks.filter((t) => !t.name.endsWith(".morphTargetInfluences"));
   const clips = new Map(gltf.animations.map((c) => [c.name, c]));
-  return { scene: gltf.scene, layers, bones, rest, boneByName, root, mixer, clips };
+  return { scene: gltf.scene, layers, bones, rest, boneByName, root, mixer, clips, forms: forms || undefined };
 }
 
 /** Where the vertices of a skinned mesh are in the world with its bones at rest: every bone takes one to the same place. */
@@ -384,6 +391,7 @@ export function setPose(model: Model, clip: string | null, time: number, pose: P
   }
   model.scene.updateMatrixWorld(true);
   for (const l of Object.values(model.layers)) l.mesh.skeleton.update();
+  model.forms?.update();
 }
 
 /**
@@ -429,9 +437,13 @@ export function currentPose(model: Model): Pose {
   return { rotations, rootTranslation: model.root.position.clone().sub(model.rest[i].p).toArray() as Vec3 };
 }
 
-/** Height of the lowest point of the posed figure, from every 11th vertex of every layer but the face's. */
+/**
+ * Height of the lowest point of the posed figure, from every 11th vertex of every layer but the face's: without the shapes,
+ * as the pipeline places it.
+ */
 export function lowestPoint(model: Model): number {
   let lowest = Infinity;
+  model.forms?.still();
   for (const { mesh, beside } of Object.values(model.layers)) {
     if (beside) continue; // the pipeline places the figure with its smooth head (ADR 45)
     const count = mesh.geometry.attributes.position.count;

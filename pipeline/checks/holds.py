@@ -734,7 +734,7 @@ def against_bands(m, light, q, root, setup, named):
     from scipy.spatial import cKDTree
 
     layer = next(iter(light.layers.values()))
-    V = pose.skin(layer.V.astype(np.float64), layer.joints, layer.weights, pose.skin_matrices(m.skeleton, world))
+    V = pose.skinned(layer, pose.skin_matrices(m.skeleton, world))
     F, tree = layer.F.astype(np.int64), cKDTree(V)
     out = {}
     for name, band in drawn.items():

@@ -204,8 +204,8 @@ class Judge:
                 low, high = min(volume, key=volume.get), max(volume, key=volume.get)
                 out["volume low"] = (volume[low], self.name.get(low, f"cell {low}"))
                 out["volume high"] = (volume[high], self.name.get(high, f"cell {high}"))
-            V, J, W, F = self.meshes[variant]
-            back, hit, _ = rays.see_through(pose.skin(V, J, W, matrices), F, fronts=False)
+            F = self.meshes[variant][3]
+            back, hit, _ = rays.see_through(rays.placed(self.models[variant], matrices), F, fronts=False)
             out["see-through" + tail] = (back / max(hit, 1), "")
         bad = self.contacts.crossed(q) > verify.CROSSING
         top = body.most_crossed(self.contacts, bad)
@@ -407,7 +407,7 @@ def close_up(m, q, root, where, fallback):
         return pose.world_matrices(sk, q, root)[sk.index(where if where in sk.names else fallback), :3, 3], bake.VIEW
     P, N = [], []
     for layer in m.layers.values():
-        V = pose.skin(layer.V.astype(np.float64), layer.joints, layer.weights, matrices)
+        V = pose.skinned(layer, matrices)
         mine = layer.cell == cell
         if mine.any():
             P.append(V[mine])
