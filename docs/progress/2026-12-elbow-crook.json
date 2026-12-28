@@ -1,0 +1,53 @@
+{
+  "states": ["Release 1.2.0", "Since"],
+  "rows": [
+    {
+      "label": "Male body, elbow bent by 90 degrees",
+      "body": "male",
+      "angles": {
+        "upper_arm_r": {
+          "abduction": 80,
+          "rotation": 70
+        },
+        "forearm_r": {
+          "flexion": 90
+        }
+      },
+      "view": [30, 15],
+      "center": [-0.36, 1.33, 0.03],
+      "height": 0.3
+    },
+    {
+      "label": "Female body, elbow bent by 90 degrees",
+      "body": "female",
+      "angles": {
+        "upper_arm_r": {
+          "abduction": 80,
+          "rotation": 70
+        },
+        "forearm_r": {
+          "flexion": 90
+        }
+      },
+      "view": [30, 15],
+      "center": [-0.34, 1.23, 0.03],
+      "height": 0.3
+    },
+    {
+      "label": "Male body, elbow bent by 120 degrees",
+      "body": "male",
+      "angles": {
+        "upper_arm_r": {
+          "abduction": 80,
+          "rotation": 70
+        },
+        "forearm_r": {
+          "flexion": 120
+        }
+      },
+      "view": [30, 15],
+      "center": [-0.36, 1.33, 0.03],
+      "height": 0.3
+    }
+  ]
+}

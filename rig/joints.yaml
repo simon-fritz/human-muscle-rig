@@ -744,6 +744,12 @@ binding:
   # by the field, the skin behind the knee was driven over itself and folded in a deep bend.
   fold:
     shin: {near: 0.06, far: 0.12}
+  # the same for all muscles of the full model round a hinge, after the evening out, over `half` degrees to either side
+  # of the middle of the crook. Handed over by the field, each muscle of the forearm followed the elbow at a rate of its
+  # own: in a bend they folded over themselves and parted, and the humerus showed between them. Not those in `but`,
+  # which lie on the humerus: brachialis was crushed to 0.17 of its volume at the hinge, and the biceps dented.
+  crook:
+    forearm: {near: 0.10, far: 0.14, half: 70, but: [brachialis, biceps_brachii_long, biceps_brachii_short]}
 
 # Movements the pose sampler adds by itself.
 drivers:

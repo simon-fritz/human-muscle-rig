@@ -287,13 +287,16 @@ def _weights(structures, meshes, skeleton, log):
     if unknown := holding - {s.id for s in structures if s.layer == "bones"}:
         raise ValueError(f"binding.hold names no bone: {sorted(unknown)}")
     strings, outward, cuts = _bound(skeleton, structures)
-    soft, bones, keys, apart = [], [], [], {}
+    crooks = {skeleton.index(skeleton.joints(n)[0]): dict(at) for n, at in binding.get("crook", {}).items()}
+    besides = {joint: set(at.pop("but", ())) for joint, at in crooks.items()}
+    limb_of = skin._limbs(skeleton)
+    soft, bones, keys, apart, limbs = [], [], [], {}, {}
     for s in structures:
         for key, V, F in meshes.get(s.id, ()):
             if s.layer == "bones":
                 bones.append((V, F, bone_weights[(s.id, key)], s.paired, s.id in holding))
                 continue
-            limb = field_.structure_limb[number[s.id]]
+            limb = limbs[s.id] = field_.structure_limb[number[s.id]]
             W = field_.sample(V, skeleton.mirror, limb)
             if s.joints:
                 W = skin.restrict(W, skin.allowed(skeleton, s), V)
@@ -345,7 +348,11 @@ def _weights(structures, meshes, skeleton, log):
             if s.layer == "bones":
                 W = np.tile(bone_weights[part], (len(V), 1))
             else:
-                W = skin.ease(evened[part], skeleton, hinges)
+                W = evened[part]
+                for joint, at in crooks.items():  # the muscles in the crook of a hinge
+                    if limbs[s.id] == limb_of[joint] and s.id not in besides[joint]:
+                        W = skin.folded(W, V, skeleton, joint, **at)
+                W = skin.ease(W, skeleton, hinges)
                 if s.joints and s.id not in strings:  # the neighbours it was evened out with may follow others
                     W = skin.restrict(W, skin.allowed(skeleton, s), V)
             out[part] = skin.top_influences(W, skeleton.parents)

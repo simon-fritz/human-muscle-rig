@@ -542,14 +542,15 @@ def cut(W, points, skeleton, joint, start, end):
     return _hand(W, skeleton, joint, np.clip((place - start) / (end - start), 0.0, 1.0))
 
 
-def folded(W, points, skeleton, joint, near, far):
+def folded(W, points, skeleton, joint, near, far, half=90):
     """Hand weights to a hinge's joint by the angle round its axis on the inner side of the bend.
 
     A point the share t of a bend θ carries round the axis moves along the circle about it; where t changes faster than
     1/θ per radian of that circle the surface is driven over itself and folds (the 1 − θ r ∂t/∂s of ADR 25, with s
     along the circle). On the inner side the joint's share therefore runs evenly with the angle, from 1 along the
-    joint's bone to 0 along the parent's, which folds no bend short of a half turn. It holds within `near` metres of
-    the joint and fades back to the given weights by `far`; the outer side keeps them.
+    joint's bone to 0 along the parent's, which folds no bend short of a half turn. With `half` below 90 it runs over
+    that many degrees to either side of the middle of the crook, and folds no bend short of twice as many. It holds
+    within `near` metres of the joint and fades back to the given weights by `far`; the outer side keeps them.
     """
     W = np.array(W, dtype=np.float64)
     axis = next(iter(skeleton.axes[skeleton.names[joint]].values()))
@@ -561,7 +562,8 @@ def folded(W, points, skeleton, joint, near, far):
     angle = np.arctan2(v @ inner, v @ bone)
     share = W[:, skeleton.below(joint)].sum(axis=1)
     reach = np.clip((far - np.linalg.norm(v, axis=1)) / (far - near), 0.0, 1.0) * (angle > 0)
-    return _hand(W, skeleton, joint, share + reach * (np.clip(1 - angle / np.pi, 0.0, 1.0) - share))
+    turned = np.clip(0.5 + (np.pi / 2 - angle) / (2 * np.radians(half)), 0.0, 1.0)
+    return _hand(W, skeleton, joint, share + reach * (turned - share))
 
 
 def ease(W, skeleton, joints=None):

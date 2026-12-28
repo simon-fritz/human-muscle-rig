@@ -4,6 +4,7 @@ What one can see change on the model, by the release that brought it, newest fir
 
 ## Since the last release
 
+- [The crook of the elbow](2026-12-elbow-crook.md): the muscles of the forearm stay together in a bend, and no bone shows between them and the biceps.
 - [The shade between the muscles](2026-12-shading.md): in the viewer it is worked out for every picture, fine and without smears.
 
 ## 1.2.0 (2026-12-27)
