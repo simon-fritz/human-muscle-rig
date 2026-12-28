@@ -92,6 +92,7 @@ from .checks.surface import (  # noqa: F401
     check_seen,
     closed_manifold,
 )
+from .checks.tissue import check_shapes_in_step, check_tissue
 from .fixtures import reference_path as _reference
 from .paths import BUILD, DIST, NAME
 
@@ -221,6 +222,14 @@ def limits_hold(source, values, variant="full"):
     return check_limits(source.lite, source.motion, LITE_JOINT_LIMITS, **known)
 
 
+def shapes_in_step(source, values):
+    return check_shapes_in_step()
+
+
+def tissue(source, values):
+    return check_tissue(source.rigged)
+
+
 def symmetry(source, values, variant="full"):
     return check_symmetry(source.model(variant), source.listed())
 
@@ -312,6 +321,7 @@ def _table():
         FileCheck(
             "OpenUSD skinning", _files(check_usd_skinning), lambda s: (_usdz("full"), _meta(), _reference("full"))
         ),
+        FileCheck("shapes in step", shapes_in_step, lambda s: (_meta(), _glb("full"))),
         FileCheck("files beside the figure", beside, lambda s: (_meta(), _glb("full"), *_beside("glb", "usdz"))),
         FileCheck("smooth head", smooth_head, lambda s: (_meta(), _glb("full"))),
         FileCheck("setup files", setup_files, lambda s: (_meta(), *s.setup_paths("glb"), *s.setup_paths("usdz"))),
@@ -322,6 +332,7 @@ def _table():
         "limbs out of the trunk",
         FileCheck("muscles of raised arms", shoulders),
         FileCheck("limits hold", limits_hold),
+        FileCheck("muscles as the tissue rests", tissue),
         "anchors and props",
         "grip on a bar",
         "bands",
