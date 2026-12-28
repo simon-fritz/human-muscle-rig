@@ -64,6 +64,7 @@ The terms: [GLOSSARY.md](../../GLOSSARY.md). How to run: [README.md](../../READM
 - [42. Body-equipment contact measured through the body](42-body-equipment-contact-measured-through-the-body.md): Props judged through the body: one measure, fixtures, cost.
 - [43. Female body derived from the male](43-female-body-derived-from-the-male.md): A second figure carried from the male one: ratios, one map, files, checks.
 - [45. Face, eyes and ears](45-face-eyes-and-ears.md): The muscles of face and jaw as sheets of fibres, eyes by formula, cartilages, a head without a face, what lies in which file, what the lighter model keeps.
+- [46. Regional muscle mechanics](46-regional-muscle-mechanics.md): Muscles as volumes in equilibrium: how, by which limits and poses it is judged, how far it is. In progress.
 
 ## The viewer
 
