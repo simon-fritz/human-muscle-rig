@@ -8,6 +8,8 @@
 #             centre: [bone parts]    centre of their bounding box
 #             between: [bone, bone]   middle of the gap where two bones meet
 #             ball: [bone, socket]    centre of the rounded end of the first bone that sits in the second
+#             roll: [bone, bone]      middle of the line about which the end of the first bone, a spool, rolls in the
+#                                     second
 #             glide: [flat bone, bones it lies on]   a point inside the body, behind the part of the flat
 #                                     bone that lies on the others: turning about it, the bone slides over
 #                                     them like a hand over a ball
@@ -112,7 +114,7 @@ joints:
   - name: forearm
     side: paired
     parent: upper_arm
-    at: {ball: [humerus, ulna]}
+    at: {roll: [humerus, ulna]}
     ease: 1
     dof:
       flexion: {axis: {across: [humerus]}, positive: [0, 0, 1]}
