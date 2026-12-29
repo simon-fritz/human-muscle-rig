@@ -473,7 +473,8 @@ class Limbs:
         self.turn = native.beside(V[self.points])
         self.parts = {name: part == name for name in LIMB_LIMITS}
         own = np.concatenate([near, self.points])  # the trunk's vertices, then the limbs'
-        self.moving = pose.Skinned(sk, V[own], joints[own], weights[own])
+        # A plain subset of weights would lose the shape offsets on both sides of the gap.
+        self.moving = surface if surface.shaped else pose.Skinned(sk, V[own], joints[own], weights[own])
         rows = np.repeat(np.arange(len(near)), joints.shape[1]), joints[near].ravel()
         self.carries = sparse.csr_matrix((weights[near].ravel(), rows), shape=(len(near), len(sk.names)))
 
@@ -496,7 +497,10 @@ class Limbs:
         return M, np.einsum("nij,nj->ni", M[:, :3, :3], self.surface.V[vertices]) + M[:, :3, 3]
 
     def _depth(self, P, matrices):
-        at, P = P[: len(self.trunk)], P[len(self.trunk) :]
+        if self.surface.shaped:
+            at, P = P[self.trunk], P[self.points]
+        else:
+            at, P = P[: len(self.trunk)], P[len(self.trunk) :]
         out = np.zeros(len(P))
         nearest = native.nearest(at, self.order, P, self.reach, self.turn)
         close = np.flatnonzero(nearest >= 0)
@@ -517,9 +521,16 @@ class Limbs:
             top |= own & (depth > 0) & (depth >= depth[own].max(initial=0.0) - TIE)
         top &= turned
         if top.any():
-            M, _ = self._moved(self.trunk[nearest[top]], matrices)
-            _, P = self._moved(self.points[close[top]], matrices)
-            out[close[top]] = self._read(np.linalg.solve(M[:, :3, :3], (P - M[:, :3, 3])[..., None])[..., 0])
+            vertices = self.trunk[nearest[top]]
+            M, _ = self._moved(vertices, matrices)
+            if self.surface.shaped:
+                # Take the offset between the two posed points back into the trunk vertex's rest frame.
+                delta = P[close[top]] - at[nearest[top]]
+                back = self.surface.V[vertices] + np.linalg.solve(M[:, :3, :3], delta[..., None])[..., 0]
+            else:
+                _, posed = self._moved(self.points[close[top]], matrices)
+                back = np.linalg.solve(M[:, :3, :3], (posed - M[:, :3, 3])[..., None])[..., 0]
+            out[close[top]] = self._read(back)
         return out
 
     def depth(self, q):
