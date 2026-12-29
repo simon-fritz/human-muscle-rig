@@ -112,7 +112,10 @@ def _in_c():
     takes = {
         "sprung": [whole] * 2 + [reals] * 4,
         "crossed": [whole] * 2 + [wholes, reals, reals],
-        "pressed": [whole] * 2 + [singles, wholes, wholes, real, real] + [reals] * 3 + [truths, real, real, reals],
+        "pressed": [whole] * 2
+        + [singles, wholes, wholes, real, real]
+        + [reals] * 3
+        + [truths, real, real, reals, real, reals, reals],
     }
     steps = {name: native.compiled("laid", name, *kinds) for name, kinds in takes.items()}
     return SimpleNamespace(**steps) if all(steps.values()) else None
@@ -246,8 +249,7 @@ class Fit:
         most = np.maximum(np.minimum(off, stands), MOST) + SLACK
         none = np.full((len(still), 1), np.inf)
         self.presses = [(beneath, least[:, None], most[:, None], *contact, sheet.shares)]
-        if settled:
-            self.presses.append((beneath, -none, most[:, None], 0.0, settled, sheet.shares * (sheet.places @ trunk)))
+        self.settled = (settled, sheet.shares * (sheet.places @ trunk)) if settled else None
         if over:
             off = over(still)[0][:, 0]
             least = np.where(self.inner, -np.inf, np.minimum(OUTSIDE[0] * off, OUTSIDE[1]))
@@ -269,8 +271,10 @@ class Fit:
             return (matrix @ values.reshape(len(values), -1)).reshape(-1, *values.shape[1:])
 
         slope = at(sheet.back["step"], self._sprung(at(sheet.step, x)))
-        for press in self.presses:
-            slope += at(sheet.back["places"], self._pressed(at(sheet.places, x), part, *press))
+        for i, press in enumerate(self.presses):
+            # Two costs on the same field share its interpolation. Keep both sums in their original order.
+            for push in self._pressed(at(sheet.places, x), part, *press, self.settled if i == 0 else None):
+                slope += at(sheet.back["places"], push)
         if self.beside:
             own, theirs, length = self.beside
             way = x[own] - theirs[:, part]
@@ -294,19 +298,24 @@ class Fit:
         rate = sheet.cost[:, None] * np.where(change > 0, 1.0, sheet.short[:, None])
         return _times(2 * rate * change / now, way)
 
-    def _pressed(self, x, part, beneath, least, most, sink, lift, shares):
+    def _pressed(self, x, part, beneath, least, most, sink, lift, shares, extra):
         """How what is `beneath` in the poses `part` pushes the places x (n, poses, 3) out, or pulls them back to it."""
         sheet = self.sheet
         if sheet.in_c:
             fields, grid = beneath.fields[part], beneath.grid
             inside = fields, np.array(fields.shape[1:]), np.array(grid.lo), grid.h, H
             costs = least, most, shares, self.inner, sink, lift
-            sheet.in_c.pressed(*x.shape[:2], *inside, *costs, x)
-            return x
+            also = np.empty_like(x) if extra else x
+            sheet.in_c.pressed(*x.shape[:2], *inside, *costs, x, *(extra or (0.0, shares)), also)
+            return (x, also) if extra else (x,)
         off, out = beneath(x, part)
         sunk = np.maximum(least - off, 0)
         stands = np.where(self.inner[:, None], np.maximum(off - most, 0), 0)
-        return _times(2 * shares[:, None] * (lift * stands - sink * sunk), out)
+        push = _times(2 * shares[:, None] * (lift * stands - sink * sunk), out)
+        if extra:
+            settled, trunk = extra
+            return push, _times(2 * trunk[:, None] * (settled * stands), out)
+        return (push,)
 
     def slope(self, w, each=map):
         """The slope of what the weights w cost over the poses, by each of them; `each(fn, parts)` runs a function over

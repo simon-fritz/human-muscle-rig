@@ -30,7 +30,7 @@ void crossed(int64_t n, int64_t poses, const int64_t *F, const double *x, double
 // y, then along z (laid.Beneath)
 void pressed(int64_t n, int64_t poses, const float *fields, const int64_t *shape, const int64_t *lo, double h,
              double spacing, const double *least, const double *most, const double *shares, const uint8_t *inner,
-             double sink, double lift, double *at) {
+             double sink, double lift, double *at, double settled, const double *trunk, double *extra) {
     const int64_t tall = shape[2], wide = shape[1] * tall;
     for (int64_t p = 0; p < poses; p++, fields += shape[0] * wide)
         for (int64_t i = 0; i < n; i++) {
@@ -52,8 +52,15 @@ void pressed(int64_t n, int64_t poses, const float *fields, const int64_t *shape
             const double sunk = least[i] - off > 0 ? least[i] - off : 0;
             const double stands = inner[i] && off - most[i] > 0 ? off - most[i] : 0;
             const double much = 2 * shares[i] * (lift * stands - sink * sunk);
-            x[0] = ((1 - w) * (ax + v * bax) + w * (cx + v * dcx)) / spacing * much;
-            x[1] = ((1 - w) * ab + w * cd) / spacing * much;
-            x[2] = rise / spacing * much;
+            const double gx = ((1 - w) * (ax + v * bax) + w * (cx + v * dcx)) / spacing;
+            const double gy = ((1 - w) * ab + w * cd) / spacing;
+            const double gz = rise / spacing;
+            x[0] = gx * much, x[1] = gy * much, x[2] = gz * much;
+            // The extra cost of standing off the trunk uses the same sample, but is accumulated separately.
+            if (settled) {
+                const double more = 2 * trunk[i] * (settled * stands);
+                double *y = extra + 3 * (i * poses + p);
+                y[0] = gx * more, y[1] = gy * more, y[2] = gz * more;
+            }
         }
 }
