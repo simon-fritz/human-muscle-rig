@@ -3,6 +3,14 @@
 
 #define BLOCK 512
 
+static inline double smaller(double a, double b) {
+    return a < b ? a : b;
+}
+
+static inline double larger(double a, double b) {
+    return a > b ? a : b;
+}
+
 void cast(const double *u, const double *w, const double *z, const int64_t *F, int64_t faces, int64_t i_first,
           int64_t j_first, int64_t wide, int bits, int64_t *there, int64_t *back) {
     int64_t met[BLOCK];
@@ -12,8 +20,8 @@ void cast(const double *u, const double *w, const double *z, const int64_t *F, i
         int count = 0;
         for (int64_t n = start; n < end; n++) {
             const int64_t a = F[3 * n], b = F[3 * n + 1], c = F[3 * n + 2];
-            const double i0 = ceil(fmin(fmin(u[a], u[b]), u[c])), i1 = floor(fmax(fmax(u[a], u[b]), u[c]));
-            const double j0 = ceil(fmin(fmin(w[a], w[b]), w[c])), j1 = floor(fmax(fmax(w[a], w[b]), w[c]));
+            const double i0 = ceil(smaller(smaller(u[a], u[b]), u[c])), i1 = floor(larger(larger(u[a], u[b]), u[c]));
+            const double j0 = ceil(smaller(smaller(w[a], w[b]), w[c])), j1 = floor(larger(larger(w[a], w[b]), w[c]));
             met[count] = n, box[count][0] = i0, box[count][1] = i1, box[count][2] = j0, box[count][3] = j1;
             count += (i0 <= i1) & (j0 <= j1);
         }
@@ -29,8 +37,8 @@ void cast(const double *u, const double *w, const double *z, const int64_t *F, i
                     const double b1 = (qu * e1w - qw * e1u) / area, b2 = (e0u * qw - e0w * qu) / area;
                     const int in = (b1 >= -1e-9) & (b2 >= -1e-9) & (b1 + b2 <= 1 + 1e-9);
                     const int64_t depth = (int64_t)rint((z[a] + b1 * (z[b] - z[a]) + b2 * (z[c] - z[a])) * 1e7);
-                    const int64_t own = ((depth * 2 + behind) << bits) + n;
-                    const int64_t far = ((-depth * 2 + 1 - behind) << bits) + n;
+                    const int64_t own = (depth * 2 + behind) * (INT64_C(1) << bits) + n;
+                    const int64_t far = (-depth * 2 + 1 - behind) * (INT64_C(1) << bits) + n;
                     const int64_t line = ((int64_t)i - i_first) * wide + (int64_t)j - j_first;
                     there[line] = (in & (own < there[line])) ? own : there[line];
                     back[line] = (in & (far < back[line])) ? far : back[line];
