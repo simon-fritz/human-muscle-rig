@@ -1,5 +1,3 @@
-"""Small synthetic meshes and models for the tests."""
-
 import functools
 import importlib.util
 import subprocess
@@ -17,10 +15,12 @@ needs_source = pytest.mark.skipif(
 )
 
 
+def _apart_from_openusd(test):
+    code = f"from {test.__module__} import {test.__name__} as test; test.__wrapped__()"
+    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
+
+
 def with_blender(test):
-    """A test without arguments that casts rays or asks for nearest points, which Blender does. OpenUSD brings other
-    versions of the same libraries: where a file of the run has loaded it (`uv run pytest` on all of them) the test
-    gets a process of its own. Where Blender is not installed it is skipped."""
 
     @functools.wraps(test)
     def run():
@@ -28,14 +28,12 @@ def with_blender(test):
             pytest.skip("needs Blender")
         if "pxr" not in sys.modules:
             return test()
-        code = f"from {test.__module__} import {test.__name__} as test; test.__wrapped__()"
-        subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
+        _apart_from_openusd(test)
 
     return run
 
 
 def box(lo, hi):
-    """Closed, outward-oriented box."""
     (x0, y0, z0), (x1, y1, z1) = lo, hi
     V = np.array(
         [
@@ -58,7 +56,6 @@ def box(lo, hi):
 
 
 def sphere(radius=1.0, rings=24, segments=48, center=(0.0, 0.0, 0.0)):
-    """Closed, outward-oriented UV sphere."""
     V = [(0.0, radius, 0.0)]
     for r in range(1, rings):
         phi = np.pi * r / rings
@@ -81,7 +78,6 @@ def sphere(radius=1.0, rings=24, segments=48, center=(0.0, 0.0, 0.0)):
 
 
 def chain_skeleton(n=3, spacing=0.3):
-    """Vertical chain of joints: root at the origin, each child `spacing` above its parent."""
     names = [f"j{i}" for i in range(n)]
     positions = np.array([[0.0, i * spacing, 0.0] for i in range(n)])
     axes = {name: {"flexion": np.array([1.0, 0.0, 0.0])} for name in names}
@@ -89,10 +85,9 @@ def chain_skeleton(n=3, spacing=0.3):
 
 
 def armed_skeleton(drivers=None):
-    """A trunk joint with a girdle, an arm and a forearm on each side; the arms hang down."""
     names, parents, positions, axes = ["trunk"], [-1], [[0.0, 1.0, 0.0]], {"trunk": {}}
     for side, x in (("_r", -1.0), ("_l", 1.0)):
-        mirror = np.array([1.0, x * -1.0, x * -1.0])  # rotation axes of the left side are mirrored pseudo-vectors
+        mirror = np.array([1.0, x * -1.0, x * -1.0])
         base = len(names)
         names += ["girdle" + side, "arm" + side, "forearm" + side]
         parents += [0, base, base + 1]
@@ -108,7 +103,6 @@ def armed_skeleton(drivers=None):
 
 
 def tiny_model():
-    """A column skinned to a three-joint chain, in one layer."""
     sk = chain_skeleton()
     V, F = box((-0.05, 0.0, -0.05), (0.05, 0.9, 0.05))
     N = V / np.linalg.norm(V, axis=1, keepdims=True).clip(1e-9)
@@ -116,7 +110,6 @@ def tiny_model():
 
 
 def _muscles(sk, V, F, N, joint):
-    """A model of one muscle layer, each vertex following its `joint` alone."""
     joints = np.zeros((len(V), 4), np.uint16)
     weights = np.zeros((len(V), 4), np.float32)
     joints[:, 0] = joint
@@ -142,14 +135,12 @@ INFO = {"name": "test-model", "version": "0.0.0", "license": "CC-BY-4.0", "copyr
 
 
 def armed_model():
-    """armed_skeleton with a hip block on the trunk below the shoulders and a slab on each forearm."""
     sk = armed_skeleton()
     parts = [(box((-0.35, 0.3, -0.1), (0.35, 0.6, 0.1)), sk.index("trunk"))]
     for side, x in (("_r", -0.2), ("_l", 0.2)):
         parts.append((box((x - 0.03, 0.4, -0.03), (x + 0.03, 0.7, 0.03)), sk.index("forearm" + side)))
     Vs, Fs, Js, offset = [], [], [], 0
     for (V, F), joint in parts:
-        # refine the boxes so that their faces carry points, not only their corners
         grid = np.array([[a, b, c] for a in np.linspace(0, 1, 6) for b in np.linspace(0, 1, 6) for c in (0.0, 1.0)])
         extra = np.concatenate([V.min(0) + np.roll(grid, k, axis=1) * (V.max(0) - V.min(0)) for k in range(3)])
         Vs.append(np.concatenate([V, extra]))

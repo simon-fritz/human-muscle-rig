@@ -1,5 +1,3 @@
-"""Third-party source data: fetched by URL, verified by SHA-256, cached under .cache/sources."""
-
 import hashlib
 import sys
 import urllib.request
@@ -8,7 +6,6 @@ from .paths import CACHE
 
 BASE = "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/"
 BASE_3 = "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20110915/"
-# the pinned files once more, unchanged: the archive replaces files without notice
 COPIES = "https://github.com/robin38n/human-muscle-rig/releases/download/v1.1.0/"
 SOURCES = {
     "bp3d_meshes": {
@@ -48,8 +45,6 @@ def sha256(path):
 
 
 def fetch(name):
-    """Path of a verified source file, downloaded if it is not cached: from the archive, or our copy where the archive
-    does not give this very file."""
     src = SOURCES[name]
     path = CACHE / "sources" / src["file"]
     if path.exists():
@@ -58,19 +53,17 @@ def fetch(name):
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        part = _download(src, src["url"], path.with_suffix(path.suffix + ".part"))
+        part = _download_on_one_connection(src, src["url"], path.with_suffix(path.suffix + ".part"))
     except (OSError, RuntimeError) as error:
         print(f"not from the archive ({error}): taking our copy", file=sys.stderr)
-        part = _download(src, COPIES + src["file"], path.with_suffix(path.suffix + ".copy"))
+        part = _download_on_one_connection(src, COPIES + src["file"], path.with_suffix(path.suffix + ".copy"))
     part.rename(path)
     return path
 
 
-def _download(src, url, part):
-    """`part` holding the whole verified file, on one connection."""
+def _download_on_one_connection(src, url, part):
     have = part.stat().st_size if part.exists() else 0
     if have < src["bytes"]:
-        # one connection, resumable: the archive is slow and its terms forbid heavy load
         request = urllib.request.Request(
             url, headers={"User-Agent": "human-muscle-rig build", "Range": f"bytes={have}-"}
         )

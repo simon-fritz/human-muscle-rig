@@ -1,3 +1,4 @@
+import multiprocessing
 import threading
 
 import numpy as np
@@ -50,7 +51,7 @@ def test_a_search_takes_the_threads_it_may_and_finds_the_same_with_any_number(mo
     monkeypatch.setenv("PIPELINE_JOBS", "1")
     assert parallel.cores() == 1
     rng = np.random.default_rng(0)
-    points, asked = (rng.integers(0, 20, (n, 3)).astype(float) for n in (4000, 9000))  # many of them as near
+    points, asked = (rng.integers(0, 20, (n, 3)).astype(float) for n in (4000, 9000))
     one, *others = (cKDTree(points).query(asked, k=8, workers=n) for n in (1, 3, -1))
     assert all(np.array_equal(a, b) for other in others for a, b in zip(one, other))
 
@@ -85,7 +86,7 @@ def test_a_second_run_waits_while_the_first_holds_the_lock(tmp_path):
         if parallel.sys.platform != "win32":
             assert path.read_text() == "first run"
     with open(path, "a+") as other:
-        parallel._try_lock(other)  # free again once the run is over
+        parallel._try_lock(other)
         parallel._unlock(other)
     assert path.read_text() == "first run"
 
@@ -96,7 +97,20 @@ def test_pooled_steps_share_their_threads_and_leave_none_behind(monkeypatch):
     with parallel.pooled():
         seen = {t for _ in range(20) for t in parallel.tmap(who, range(6))}
         assert len(seen) <= 3 and threading.get_ident() not in seen
-        with parallel.pooled():  # one within the other is the same
+        with parallel.pooled():
             assert set(parallel.tmap(who, range(6))) <= {t.ident for t in threading.enumerate()}
         assert parallel.tmap(lambda x: x * x, [3, 1, 2]) == [9, 1, 4]
     assert not seen & {t.ident for t in threading.enumerate()}
+
+
+def start_method(_):
+    return multiprocessing.get_start_method()
+
+
+def test_workers_start_fresh_a_fork_of_blender_or_accelerate_is_unsafe(monkeypatch):
+    monkeypatch.setenv("PIPELINE_JOBS", "2")
+    assert list(parallel.imap(start_method, [1, 2])) == ["spawn", "spawn"]
+
+
+def test_a_block_is_at_most_a_megabyte_of_doubles_windows_maps_larger_arrays_anew():
+    assert parallel.BLOCK * np.float64().itemsize <= 1_000_000

@@ -3,8 +3,6 @@ import { expect, it } from "vitest";
 import type { Head, Meta } from "./meta";
 import { type Model, addBeside, deepCells, leaveOut } from "./model";
 
-// The head with its face or the plain one, and structures taken away: which faces of the full model's meshes are
-// drawn, and which structures lie deep.
 const CELLS = 16;
 const meta = {
   palette: { cells: CELLS },
@@ -16,7 +14,6 @@ const meta = {
   face: { files: {}, layers: [], replaces: ["head"] },
 } as unknown as Meta;
 
-// a mesh with one face for each cell, in that shade
 function layer(id: string, cells: number[], shade = 0.5) {
   const geometry = new THREE.BufferGeometry();
   const uv = cells.flatMap((c) => Array<number[]>(3).fill([(c + 0.5) / CELLS, shade])).flat();
@@ -60,10 +57,15 @@ it("takes the parts of the face on its own bones, hidden until they are asked fo
     boneByName: new Map([["pelvis", pelvis]]),
   } as unknown as Model;
   const face = { file: "a.face.glb", layers: [{ id: "face_muscles", index: 0, with: "muscles" }] };
-  addBeside(model, meta, face, [skinned()], new THREE.Texture(), new THREE.Texture());
+  const packed = skinned();
+  packed.skeleton.boneInverses[0].makeScale(2, 2, 2);
+  packed.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(1, 2, 3), 4);
+  addBeside(model, meta, face, [packed], new THREE.Texture(), new THREE.Texture());
   const { id, of, beside, visible, mesh } = model.layers.face_muscles;
   expect([id, of, beside, visible]).toEqual(["face_muscles", "muscles", true, false]);
   expect(mesh.skeleton.bones[0]).toBe(pelvis);
+  expect(mesh.skeleton.boneInverses[0].elements[0]).toBe(2);
+  expect(mesh.boundingSphere).toEqual(new THREE.Sphere(new THREE.Vector3(2, 4, 6), 8));
 });
 
 it("tells each vertex its structure, a patch that of what covers it and the bones none", () => {
@@ -97,5 +99,5 @@ it("tells each vertex its structure, a patch that of what covers it and the bone
 
 it("finds what lies deep by the shade baked into it", () => {
   const model = { layers: Object.fromEntries([layer("muscles", [3, 4], 0.1), layer("bones", [4], 0.9)]) };
-  expect([...deepCells(model as unknown as Model, meta)]).toEqual([3]); // the other is dark on one side alone
+  expect([...deepCells(model as unknown as Model, meta)]).toEqual([3]);
 });
