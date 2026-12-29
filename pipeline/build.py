@@ -43,6 +43,7 @@ from . import (
 from .paths import BODIES, BODY, BUILD, CARRIED, DIST, NAME, RIG, ROOT, build_of
 
 MESHOPT_OPTIONS = ["--quantize-weight", "16", "--quantize-texcoord", "16"]
+SHAPED = ROOT / "tools" / "meshopt.mjs"
 
 REPOSITORY = "https://github.com/robin38n/human-muscle-rig/blob/main"  # where the release copy of NOTICE.md links
 COPYRIGHT = "© 2026 Robin Neubauer"
@@ -176,6 +177,14 @@ def _gltf_transform():
 
 def compress(source, target):
     """Quantised, meshopt-compressed copy of the GLB for web and Android (glTF-Transform, pinned in package.json)."""
+    with open(source, "rb") as f:
+        f.seek(12)
+        length = int.from_bytes(f.read(4), "little")
+        f.seek(20)
+        shaped = any("weights" in mesh for mesh in json.loads(f.read(length))["meshes"])
+    if shaped:
+        subprocess.run(["node", str(SHAPED), str(source), str(target)], check=True, capture_output=True)
+        return
     tool = _gltf_transform()
     # 16-bit weights and texture coordinates: 8-bit weights alone move vertices by up to 0.4 mm in a deep bend
     subprocess.run([str(tool), "meshopt", str(source), str(target), *MESHOPT_OPTIONS], check=True, capture_output=True)
@@ -185,7 +194,7 @@ def _meshopt_tool():
     """What the compression outside Python runs on: the project's packages and the version of the tool."""
     return [
         p
-        for p in (ROOT / "package.json", ROOT / "node_modules" / "@gltf-transform" / "cli" / "package.json")
+        for p in (SHAPED, ROOT / "package.json", ROOT / "node_modules" / "@gltf-transform" / "cli" / "package.json")
         if p.exists()
     ]
 
@@ -248,7 +257,7 @@ def _clip_carrier(m):
         first.cell[:3],
         first.occlusion[:3],
     )
-    return model.Model(m.skeleton, {first.name: stub}, [], shapes=model.shapes_of(m))
+    return model.Model(m.skeleton, {first.name: stub}, [], shapes=model.shapes_of(pack.scaled(m)))
 
 
 def write_clip_files(m, clips, meta, out=DIST):
@@ -261,7 +270,7 @@ def write_clip_files(m, clips, meta, out=DIST):
     """
     from . import bake  # it imports this module
 
-    carrier = _clip_carrier(m)
+    carrier = _clip_carrier(pack.complete(m))
     out.mkdir(parents=True, exist_ok=True)
     for clip in clips:
         files = metadata.clip_files(meta["name"], clip["name"])
@@ -408,7 +417,7 @@ def run(log=print):
         (files, own, clips if plays else [], [kept.key(own), clip_digests if plays else [], meta])
         for files, own, plays in packed
     ]
-    carrier = _clip_carrier(m)
+    carrier = _clip_carrier(release.figure)
     carrier_digest = kept.key(carrier)
     materials = props.materials()
     setup_meshes = {name: props.static_meshes(setup) for name, setup in motion.setups.items()}
