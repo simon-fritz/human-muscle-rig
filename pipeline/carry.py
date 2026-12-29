@@ -139,6 +139,7 @@ class Touch:
     watched: dict = field(default_factory=dict)
     round_it: dict = field(default_factory=dict)
     bent: dict = field(default_factory=dict)
+    free_joints: dict = field(default_factory=dict)
 
 
 def _few(him, P, d, near):
@@ -192,6 +193,13 @@ def touches(him, poses, clips, keyed):
         ways = ways[:, bound]
         hip = sk.offsets[0] + root
         touch = Touch(name, still, bool(held), q[0], by, hip, ways @ ways.T, setup, over, stands, bent=bent or {})
+
+        for start, joints in (("upper_arm", ("forearm", "hand")), ("thigh", ("shin", "foot"))):
+            free = {j[-2:] for j in sk.joints(start) if not any(a.joint in sk.below(sk.index(j)) for a in held)}
+            for part in joints:
+                for joint in sk.joints(part):
+                    if joint[-2:] in free:
+                        touch.free_joints[joint] = world[sk.index(joint), :3, 3].copy()
 
         for anchor, target in held.items():
             if anchor.joint is not None:
@@ -269,7 +277,7 @@ def _turn(v):
 
 
 class Fit:
-    def __init__(self, her, seen, names, size, him_offset):
+    def __init__(self, her, seen, names, size, him_offset, turns=None):
         self.her, self.size = her, size
         sk, self.seen = her.sk, [t for t in seen if t.pose in names]
         angles, q, hung = her.motion._given(her.motion.poses[names[0]], f"pose {names[0]}")
@@ -277,6 +285,13 @@ class Fit:
             angles[sk.names[j]] = pose.decompose(sk.axes[sk.names[j]], q[j])
         bent = next((t.bent for t in self.seen if t.still), {})
         self.base = {**{j: dict(r) for j, r in angles.items()}, **bent}
+        self.tracks = (
+            [([sk.index(j) for j in t.free_joints], size * np.array(list(t.free_joints.values()))) for t in self.seen]
+            if turns
+            else []
+        )
+        for joint, rotation in (turns or {}).items():
+            self.base[joint] = {**self.base.get(joint, {}), "rotation": rotation}
         self.made_up = {
             (j, r): v - angles.get(j, {}).get(r, 0.0) for j in bent if j[:-2] in ARM for r, v in bent[j].items()
         }
@@ -371,6 +386,9 @@ class Fit:
         out.append((self.her.mass.centre(world)[[0, 2]] - self.over[k]) / CENTRE)
         turn = LOOSE[0] if touch.free else TURN
         out += [np.degrees(own[:3]) / turn, own[3:] / LOOSE[1], touch.adrift @ (own[3:] - self.put) / HELD]
+        if self.tracks and touch.free_joints:
+            ids, targets = self.tracks[k]
+            out.append((world[ids, :3, 3] - targets) / SPREAD)
         return np.concatenate([np.ravel(o) for o in out])
 
     def _solve(self):
@@ -571,7 +589,7 @@ def _jump(sk, clip):
 
 
 def quick_check(her, motion, poses, clips):
-    m, light, placed, sampled, out = her.m, her.light, {}, [], []
+    m, light, placed, played, out = her.m, her.light, {}, [], []
     try:
         for name in poses:
             placed[name] = placing.place_pose(m, motion, name)
@@ -580,10 +598,15 @@ def quick_check(her, motion, poses, clips):
             far, frame, joint = _jump(m.skeleton, clip)
             if far > JUMP:
                 out.append(f"steps: {name} frame {frame}: {joint} jumps by {far * 1000:.0f} mm")
-            sampled.append(_thinned(clip, motion.clips[name]))
+            played.append(clip)
     except ValueError as problem:
         return [f"placement: {problem}"]
-    results, _ = check_run.run(check_run.Placed(m, light, motion, placed, sampled), QUICK, _quiet)
+    every = ("range of motion", "anchors and props", "anchors and props, lite", "stance", "stance, lite")
+    results, _ = check_run.run(check_run.Placed(m, light, motion, placed, played), every, _quiet)
+    sampled = [_thinned(clip, motion.clips[clip["name"]]) for clip in played]
+    checks = [name for name in QUICK if name not in every]
+    rest, _ = check_run.run(check_run.Placed(m, light, motion, placed, sampled), checks, _quiet)
+    results.extend(rest)
     return out + [f"{r['name']}: {r['detail'].split('; ')[0]}" for r in results if not r["ok"]]
 
 
@@ -639,8 +662,8 @@ def _touched(unit):
 
 
 def _fitted(work):
-    names, seen = work
-    return Fit(_shared["her"], seen, names, _shared["size"], _shared["him"].sk.offsets[0]).solve()
+    names, seen, turns = work
+    return Fit(_shared["her"], seen, names, _shared["size"], _shared["him"].sk.offsets[0], turns).solve()
 
 
 def _checked(work):
@@ -692,6 +715,37 @@ def _judged(pool, flat, units, poses, clips):
     return dict(zip(units, pool.imap(_checked, [(unit, own, clips) for unit, own in zip(units, mine)])))
 
 
+def _arm_turns(original, motion, clip):
+    if anchors.clip_reach(motion, clip):
+        return {}
+    rules = limits.Together(motion.skeleton)
+    past = rules.excess_of(motion.sample(clip)[1]).max(axis=0)
+    if not any(rule == "arm_turn" and d > limits.SLACK for (rule, _), d in zip(rules.terms, past)):
+        return {}
+    names = list(dict.fromkeys(key[1] for key in motion.clips[clip]["keys"]))
+    before = limits.Together(original.skeleton)
+    source = before.rows([original.angles(original.poses[n]) for n in names])
+    target = rules.rows([motion.angles(motion.poses[n]) for n in names])
+    changed = {n: {} for n in names}
+    for joint in rules.arms:
+        key = f"{joint}.turn"
+        shift = source[:, before.column[key]] - target[:, rules.column[key]]
+        for n, delta in zip(names, (shift + 180) % 360 - 180):
+            arm = motion.angles(motion.poses[n]).get(joint, {})
+            changed[n][joint] = round(arm.get("rotation", 0.0) + float(delta), 3)
+    return changed
+
+
+def _fit_group(pool, flat, seen, alike, turns):
+    jobs = [(names, [t for t in seen if t.pose in names], turns.get(names[0])) for names in alike]
+    poses, changes = {}, {}
+    for names, (angles, change) in zip(alike, pool.imap(_fitted, jobs)):
+        for name in names:
+            spec, changes[name] = flat["poses"][name], change
+            poses[name] = {k: spec[k] for k in motionfile.NOT_ANGLES if k in spec and k != "hang"} | angles
+    return poses, changes
+
+
 def _work(data, flat, before, skeleton, todo):
     poses, changes, clips, fails, notes = {}, {}, {}, {}, {}
     todo_poses = [n for names, _, _ in todo for n in names]
@@ -702,17 +756,40 @@ def _work(data, flat, before, skeleton, todo):
     alike = _alike({n: flat["poses"][n] for n in todo_poses if n not in rest})
     with parallel.Pool(_share, (data, flat, before)) as pool:
         seen = [touch for found in pool.imap(_touched, units) for touch in found]
-        for names, (angles, change) in zip(
-            alike, pool.imap(_fitted, [(n, [t for t in seen if t.pose in n]) for n in alike])
-        ):
-            for name in names:
-                spec, changes[name] = flat["poses"][name], change
-                poses[name] = {k: spec[k] for k in motionfile.NOT_ANGLES if k in spec and k != "hang"} | angles
+        fitted, changes = _fit_group(pool, flat, seen, alike, {})
+        poses.update(fitted)
 
         fails |= _judged(pool, flat, units, poses, {})
         written = pose.Motion(
             skeleton, [*([motionfile.examples()] if before else []), flat], anchors=anchors.load(skeleton)
         )
+        for names, played, _ in todo:
+            for clip in played:
+                if not any(problem.startswith("range of motion:") for problem in fails["clip", clip]):
+                    continue
+                his = _models(BODIES[0])[0].skeleton
+                original = pose.Motion(his, [*([motionfile.examples(BODIES[0])] if before else []), data])
+                targets = _arm_turns(original, written.replaced(poses), clip)
+                if not targets or not targets.keys() <= set(names):
+                    continue
+                own = [same for same in alike if any(n in targets for n in same)]
+                for same in own:
+                    value = next(targets[n] for n in same if n in targets)
+                    targets.update(dict.fromkeys(same, value))
+                adjusted, moved = _fit_group(pool, flat, seen, own, targets)
+                group = [("pose", n) for n in names] + [("clip", c) for c in played]
+                checked = _judged(pool, flat, group, {**poses, **adjusted}, {})
+                if any(checked.values()):
+                    continue
+                for name, spec in adjusted.items():
+                    base = written.angles(flat["poses"][name])
+                    for joint in targets[name]:
+                        shift = spec.get(joint, {}).get("rotation", 0.0) - base.get(joint, {}).get("rotation", 0.0)
+                        if abs(shift) > abs(moved[name][0]):
+                            moved[name] = (shift, joint, "rotation")
+                changes.update(moved)
+                poses.update(adjusted)
+                fails.update(checked)
         reaching = {name: _reaching(written, name) for kind, name in units if kind == "clip" and fails[kind, name]}
         reaching = {name: spec for name, spec in reaching.items() if spec}
         for unit, found in _judged(pool, flat, [("clip", name) for name in reaching], poses, reaching).items():
