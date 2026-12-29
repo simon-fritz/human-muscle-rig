@@ -1,11 +1,12 @@
 """Limbs that reach: legs and arms bent to the places their feet and hands are held at, alone or together with the
 root, and a placed figure turned about the one axis its holds leave free."""
 
+import functools
 from typing import NamedTuple
 
 import numpy as np
 
-from . import fit, masses, pose
+from . import fit, limits, masses, pose
 
 REACH_STEPS = 30  # steps of a limb's solve at most; ends sooner on a step under REACH_STILL
 REACH_STILL = 1e-10  # radians
@@ -57,7 +58,7 @@ def reach(skeleton, layers, local_q, root, limbs, ranges):
     An arm: upper arm, forearm, its twist and hand take the angles nearest to the frame's (the upper arm's read
     together with the shoulder blade's turn, which stays as the frame has it) at which the hand's anchor is on its
     target and the hand keeps the directions of `Limb.keep`, each angle within its limit and the elbow straightening
-    as far as a knee.
+    as far as a knee. A final reach past a coupled limit of the shoulder or elbow is refused.
     Steps: the least-squares step that meets the targets to first order, plus the way towards the frame's own angles
     that leaves them met; an angle the step would take past its bound stays at the bound and the rest step again.
     Where that step turns an angle by more than REACH_LONGEST, or leaves the targets further off than before (and
@@ -66,7 +67,7 @@ def reach(skeleton, layers, local_q, root, limbs, ranges):
     its target, or REACH_TURN off the turn it keeps, raises a ValueError that says so.
     """
     q, missed, _ = _bend(skeleton, layers, local_q, root, limbs, ranges)
-    if problem := _problem(skeleton, missed):
+    if problem := _problem(skeleton, missed, q, ranges):
         raise ValueError(problem)
     return q
 
@@ -82,8 +83,14 @@ def _bend(skeleton, layers, local_q, root, limbs, ranges):
     return q, missed, angles
 
 
-def _problem(skeleton, missed):
-    """What a limb of `_bend` that cannot reach misses, or None."""
+@functools.lru_cache(maxsize=8)
+def _coupled(own, ranges):
+    """Reuse the tables between frames. limits.load gives a new ranges object when the file changes."""
+    return limits.Together(own.it)
+
+
+def _problem(skeleton, missed, q, ranges):
+    """What a limb cannot reach, including a hand reached only past the shoulder or elbow's coupled limits."""
     for limb, (metres, anchor, degrees) in missed:
         name = skeleton.names[limb.joints[0]]
         if metres > REACH_MISS:
@@ -91,6 +98,18 @@ def _problem(skeleton, missed):
         if degrees > REACH_TURN:
             part = "the hand" if limb.knee is None else "the sole"
             return f"{name} cannot reach: {part} ends {degrees:.1f} degrees off the turn its hold asks for"
+    arms = [limb for limb, _ in missed if limb.knee is None]
+    if arms:
+        together = _coupled(pose.Own(skeleton), pose.Own(ranges))
+        for limb in arms:
+            shoulder, elbow = limb.joints[:2]
+            name = skeleton.names[shoulder]
+            carried = pose.IDENTITY
+            for joint in limb.girdle:
+                carried = pose.qmul(carried, q[joint])
+            bend = pose.decompose(skeleton.axes[skeleton.names[elbow]], q[elbow])["flexion"]
+            if rule := together.arm_reach(name, pose.qmul(carried, q[shoulder]), bend):
+                return f"{name} cannot reach: the arm exceeds {rule}"
     return None
 
 
@@ -107,7 +126,7 @@ def settle(skeleton, layers, local_q, turn, root, held, limbs, ranges):
     q, missed, angles = _bend(skeleton, layers, pose.turned(local_q, turn), root, limbs, ranges)
     if max(off[0] for _, off in missed) > SETTLE:
         turn, root, q, missed = _whole(skeleton, layers, local_q, turn, root, held, limbs, ranges, angles)
-    if problem := _problem(skeleton, missed):
+    if problem := _problem(skeleton, missed, q, ranges):
         raise ValueError(problem)
     return turn, root, q
 

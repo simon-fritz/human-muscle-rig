@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { type Decomposition, apply, boundedStep } from "./algebra";
 import type { Anchor, Held, Target, Targets } from "./holds";
+import { Together } from "./limits";
 import type { Meta, Vec3 } from "./meta";
 import { type Rig, carriedBy } from "./rig";
 
@@ -39,17 +40,35 @@ export class Limbs {
   /** The upper arm, by which `reach` names an arm (with its side): the joint the shoulder rhythm drives. */
   readonly arm: string | null;
   readonly #rig: Rig;
+  readonly #meta: Meta;
+  #together?: Together;
   readonly #at: (anchor: Anchor, world: World, on?: Target) => THREE.Vector3;
 
   /** `at`: where an anchor is for joint world transforms, on a target (`Holds.at`). */
   constructor(meta: Meta, rig: Rig, at: (anchor: Anchor, world: World, on?: Target) => THREE.Vector3) {
     this.#rig = rig;
+    this.#meta = meta;
     this.#at = at;
     this.arm = meta.drivers?.shoulder_rhythm?.arm ?? null;
   }
 
   isArm(joint: string): boolean {
     return this.arm !== null && joint === this.arm + joint.slice(-2);
+  }
+
+  /** Check only the final solution. A drag and the first attempt before solving the root can still move on. */
+  check({ rotations, missed }: { rotations: THREE.Quaternion[]; missed: [Limb, Off][] }) {
+    const problem = trouble(this.#rig, missed);
+    if (problem) throw new Error(problem);
+    for (const [leg] of missed) {
+      if (leg.knee !== null) continue;
+      const [arm, fore] = leg.joints;
+      const turn = carriedBy(leg.girdle, rotations).multiply(rotations[arm]);
+      const elbow = this.#rig.decompose(fore, rotations[fore]).flexion ?? 0;
+      this.#together ??= new Together(this.#rig, this.#meta);
+      const rule = this.#together.armReach(arm, turn, elbow);
+      if (rule) throw new Error(`${this.#rig.joints[arm].name} cannot reach: the arm exceeds ${rule}`);
+    }
   }
 
   /** Those of `anchors` that hold the limb of `joint`: an arm's are on a joint of its hand, a leg's its heel and ball. */
@@ -330,7 +349,7 @@ export function offOf(leg: Limb, residual: number[]): Off {
 }
 
 /** What a limb that cannot reach misses, or null (`_problem` in pipeline/limbs.py). */
-export function trouble(rig: Rig, missed: [Limb, Off][]): string | null {
+function trouble(rig: Rig, missed: [Limb, Off][]): string | null {
   for (const [leg, { metres, anchor, degrees }] of missed) {
     const limb = rig.joints[leg.joints[0]].name;
     if (metres > REACH_MISS) {

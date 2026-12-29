@@ -228,6 +228,20 @@ export class Together {
     });
   }
 
+  /** The first rule broken by this shoulder and elbow together, or null (`Together.arm_reach`). */
+  armReach(joint: number, againstChest: THREE.Quaternion, elbow: number): string | null {
+    const arm = this.#arms.find((a) => a.joint === joint);
+    if (!arm) return null;
+    this.#measure(arm, againstChest);
+    const fore = `forearm${this.#rig.joints[joint].name.slice(-2)}.flexion`;
+    this.#row[this.#column.get(fore)!] = elbow;
+    for (const term of this.#terms) {
+      if (term.rule !== "arm_lift" && term.rule !== "arm_turn" && term.rule !== "triceps") continue;
+      if (term.joints.has(joint) && term.excess("limit") > SLACK) return term.rule;
+    }
+    return null;
+  }
+
   /**
    * The lowest and the highest angle a rotation may take round the one it has, with the others as they are: until
    * something the pose lies outside of gets worse or something new is added. A pose outside so stays or comes back.
@@ -405,8 +419,7 @@ export class Together {
   }
 
   /** An arm's own angles: where it points, how far it is turned there, what the shoulder rhythm adds. */
-  #measure({ joint, at, bone, fore, left }: Arm) {
-    const turn = this.#compose(this.#axesOf(joint), new THREE.Quaternion());
+  #measure({ joint, at, bone, fore, left }: Arm, turn = this.#compose(this.#axesOf(joint), new THREE.Quaternion())) {
     const [u, f] = [_u.copy(bone).applyQuaternion(turn), _f.copy(fore).applyQuaternion(turn)];
     if (left) [u.x, f.x] = [-u.x, -f.x]; // in the mirror a left arm is a right one
     const length = Math.hypot(u.x, u.z);
