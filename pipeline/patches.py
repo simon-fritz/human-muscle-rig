@@ -1,4 +1,4 @@
-"""Show-through patches (ADR 13.5): where a deep structure lies under the surface of another, the covering
+"""Show-through patches (ADR 62): where a deep structure lies under the surface of another, the covering
 faces take a cell of their own, so that the deep structure's highlight or role can show there.
 
 The patch list is `catalog/patches.yaml`. A ray along a covering face's smoothed inward normal reaches an entry

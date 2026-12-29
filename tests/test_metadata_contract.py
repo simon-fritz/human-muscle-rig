@@ -1,4 +1,4 @@
-"""The lighter model and the patches in the metadata contract (ADR 13.5), on a stub and on the shipped file."""
+"""The lighter model and the patches in the metadata contract (ADR 62), on a stub and on the shipped file."""
 
 import json
 from types import SimpleNamespace

@@ -100,6 +100,8 @@ export class Viewer {
   stretchShown = $state(false);
   /** Show the muscles the pose or clip uses, by role and intensity (`use` of the metadata, engine/roles.ts). */
   useShown = $state(false);
+  /** Show the deep muscles: what covers them is glass, in the solid view of the full model (engine/palette.ts). */
+  deepShown = $state(false);
   /** Show the mirror image of the pose or clip, which is written for one side (engine/mirror.ts). */
   otherSide = $state(false);
   /** Roles set through `hmr.setRoles`: structure ids with their intensity, by role. */
@@ -581,6 +583,7 @@ export class Viewer {
     if (hidden) this.setHidden(hidden);
     if (shows.useShown !== undefined) this.setUseShown(shows.useShown);
     if (shows.stretchShown !== undefined) this.setStretchShown(shows.stretchShown);
+    if (shows.deepShown !== undefined) this.setDeepShown(shows.deepShown);
     if (shows.otherSide !== undefined) this.setOtherSide(shows.otherSide);
     if (shows.centre) this.setScene({ centre: shows.centre });
   }
@@ -597,7 +600,7 @@ export class Viewer {
   resetAll() {
     const first: Drawn = {
       ...{ highlight: new Set(), hidden: new Set(), mode: "normal", opacity: OPACITY, layers: this.#firstLayers() },
-      ...{ useShown: false, stretchShown: false, otherSide: false, centre: "off" },
+      ...{ useShown: false, stretchShown: false, deepShown: false, otherSide: false, centre: "off" },
     };
     const told = (value: unknown) => JSON.stringify(value instanceof Set ? [...value] : value);
     const parts = (Object.keys(first) as (keyof Drawn)[]).filter((part) => told(this[part]) !== told(first[part]));
@@ -610,6 +613,12 @@ export class Viewer {
   setStretchShown(on: boolean) {
     this.stretchShown = on;
     for (const figure of this.#figures()) figure.restretch();
+  }
+
+  setDeepShown(on: boolean) {
+    this.deepShown = on;
+    for (const figure of this.#figures()) figure.applyLayers();
+    this.#repaint();
   }
 
   setUseShown(on: boolean) {

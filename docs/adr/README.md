@@ -28,7 +28,7 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 - [43. The female body is derived from the male one](43-female-body-from-the-male.md)
 - [45. The face is made by script, in files of its own](45-face-eyes-and-ears.md)
 - [13.1. The lighter model is one closed surface](13.1-lighter-model-is-one-surface.md)
-- [13.5. Deep muscles show as patches on what covers them](13.5-deep-muscles-as-patches.md)
+- [62. Deep muscles at work show through glass, not as patches](62-deep-muscles-through-glass.md)
 - [19. A structure shows one clean colour](19-one-clean-colour.md)
 
 ## Joints and muscles
@@ -42,7 +42,7 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 - [38. The arm takes the blade's share behind the body](38-arm-behind-the-body.md)
 - [39. A joint range widens only for a case that needs it](39-ranges-widen-for-a-case.md)
 - [22. What a body can take is data](22-limits-of-a-pose-are-data.md)
-- [62. The limbs' muscles get their shape from volumes solved before a release](62-muscles-from-solved-volumes.md)
+- [63. The limbs' muscles get their shape from volumes solved before a release](63-muscles-from-solved-volumes.md)
 
 ## Poses, holds and clips
 
@@ -101,7 +101,7 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 
 ## Superseded
 
-None yet.
+- [13.5. Deep muscles show as patches on what covers them](13.5-deep-muscles-as-patches.md)
 
 ## A new record
 

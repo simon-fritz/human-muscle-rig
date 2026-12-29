@@ -1,7 +1,8 @@
-# Show-through patches (ADR 13.5): where a deep structure lies under the surface of another, the
-# covering faces take a cell of their own, so that the deep structure's highlight or role shows there.
+# Show-through patches (ADR 62): where a deep structure lies under the surface of another, the
+# covering faces take a cell of their own, so that the deep structure's highlight shows there. A role does not: the
+# viewer makes the coverings glass (ADR 62).
 #
-# deep      structures shown through the coverings, highlighted or with a role.
+# deep      structures shown through the coverings.
 # depth_mm  how far below a covering face a ray along its inward normal may reach them, before any bone or the
 #           muscles between the ribs.
 # variants  models the entry is cut into: full, lite.

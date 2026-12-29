@@ -25,12 +25,14 @@
   <section><ViewSides {viewer} /></section>
   <section>
     {#each SHOWS as show (show.id)}
+      {const off = $derived(show.off?.(viewer) ?? null)}
       <label class="switch-row">
-        <span>{t(lang, show.label)}<small>{show.note(viewer)}</small></span>
+        <span>{t(lang, show.label)}<small>{off ?? show.note(viewer)}</small></span>
         <input
           class="switch"
           type="checkbox"
           checked={show.on(viewer)}
+          disabled={off !== null}
           onchange={(e) => show.set(viewer, e.currentTarget.checked)}
         />
       </label>

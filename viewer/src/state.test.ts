@@ -137,10 +137,10 @@ describe.skipIf(!meta)("the full and the lighter model", () => {
       }
     });
 
-    it("takes the strongest role among the structures it stands for", () => {
+    it("shows no role of a deep structure", () => {
       const { v, palette } = viewer(m);
-      v.setRoles({ drives: [patch.deep[0]], holds: patch.deep.slice(1) }); // the covering structure has none
-      expect(colour(m, palette, patch.cell)).toEqual(ROLE_COLORS.drives);
+      v.setRoles({ drives: patch.deep });
+      expect(colour(m, palette, patch.cell)).toEqual(colour(m, palette, cover));
     });
 
     it("copies its covering cell on the veil of the x-ray view, so that nothing bleeds into it", () => {
@@ -163,6 +163,71 @@ describe.skipIf(!meta)("the full and the lighter model", () => {
       click(null);
       expect([...v.highlight]).toEqual([]);
     });
+  });
+});
+
+describe.skipIf(!meta)("the deep muscles shown through what covers them", () => {
+  if (!meta) return;
+  const m = meta;
+  const { cellPixels } = m.palette;
+  // the structures a palette leaves out
+  const out = ({ image }: THREE.DataTexture) =>
+    m.structures.filter((s) => (image.data as Uint8Array)[4 * s.cell * cellPixels + 3] === 0).map((s) => s.id);
+  const covers = (...deep: string[]) =>
+    m.structures
+      .filter((s) => m.patches!.some((p) => p.covering === s.id && p.deep.some((id) => deep.includes(id))))
+      .map((s) => s.id);
+  const all = covers(...m.patches!.flatMap((p) => p.deep));
+
+  it("makes glass of what covers those in use, and of nothing once it is off", () => {
+    const { v, palette, veilPalette } = viewer(m);
+    v.setRoles({ holds: ["supraspinatus_r"], stretched: ["rhomboids_r"] });
+    v.setDeepShown(true);
+    const glass = covers("supraspinatus_r");
+    expect(glass).toContain("trapezius_middle_r");
+    expect(out(palette)).toEqual(glass);
+    expect(out(veilPalette)).toEqual(m.structures.map((s) => s.id).filter((id) => !glass.includes(id)));
+    v.setDeepShown(false);
+    expect(out(palette)).toEqual([]);
+  });
+
+  it("takes what covers a highlighted one too, and all covers where no deep muscle is asked for", () => {
+    const { v, palette } = viewer(m);
+    v.setDeepShown(true);
+    expect(out(palette)).toEqual(all);
+    v.setHighlight([cellOf(m, "piriformis_r")]);
+    expect(out(palette)).toEqual(covers("piriformis_r"));
+  });
+
+  it("keeps solid what is highlighted itself", () => {
+    const { v, palette } = viewer(m);
+    v.setDeepShown(true);
+    v.setHighlight(["rhomboids_r", "trapezius_middle_r"].map((id) => cellOf(m, id)));
+    expect(out(palette)).toEqual(covers("rhomboids_r").filter((id) => id !== "trapezius_middle_r"));
+  });
+
+  it("is of the full model's solid view alone", () => {
+    const { v, palette } = viewer(m);
+    v.setDeepShown(true);
+    v.setVariant("lite");
+    expect(out(palette)).toEqual([]);
+    v.setCompare(true);
+    expect(out(palette)).toEqual([]);
+    v.setVariant("full");
+    expect(out(palette)).toEqual(all);
+  });
+
+  it("is in a copied state where it is on, and off after a whole one without it", () => {
+    const { v } = viewer(m);
+    const off = JSON.parse(v.stateText()) as DebugState;
+    v.setDeepShown(true);
+    const on = JSON.parse(v.stateText()) as DebugState;
+    expect([off.deep, on.deep]).toEqual([undefined, true]);
+    void v.setState(off);
+    expect(v.deepShown).toBe(false);
+    void v.setState(on);
+    void v.setState({ highlight: [] }); // a part of a state leaves it
+    expect(v.deepShown).toBe(true);
   });
 });
 
@@ -552,6 +617,7 @@ describe.skipIf(!meta)("what the panel and the keys ask of the viewer", () => {
     v.setMode("xray", 0.6);
     v.setLayers({ bones: false });
     v.setUseShown(true);
+    v.setDeepShown(true);
     v.setOtherSide(true);
     v.setScene({ centre: "on" });
     v.navigate({ kind: "orbit", left: 1, up: 0.3 });
@@ -563,7 +629,8 @@ describe.skipIf(!meta)("what the panel and the keys ask of the viewer", () => {
         opacity: v.opacity,
         layers: { ...v.layers },
       },
-      ...{ useShown: v.useShown, stretchShown: v.stretchShown, otherSide: v.otherSide, centre: v.centre },
+      ...{ useShown: v.useShown, stretchShown: v.stretchShown, deepShown: v.deepShown },
+      ...{ otherSide: v.otherSide, centre: v.centre },
     });
     const looked = ({ figure, head, theme }: Viewer) => [figure.clip, figure.time, figure.variant, head, theme];
     const [before, chosen] = [drawn(v), looked(v)];

@@ -274,6 +274,15 @@ def test_the_trapezius_runs_smooth_over_the_edge_of_latissimus(built, arm):
         assert np.nanmax(rise) < 0.0125, middle
 
 
+def test_the_rhomboids_are_a_sheet_without_a_hole(built):
+    """The trapezius over them took their place where the source lets the two overlap: a tunnel and a notch."""
+    layer, cell = built.layers["muscles"], next(i.cell for i in built.instances if i.id == "rhomboids_r")
+    corners = np.unique(layer.V, axis=0, return_inverse=True)[1].ravel()
+    F = corners[layer.F[layer.cell[layer.F[:, 0]] == cell]]
+    edges = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1), axis=0)
+    assert len(np.unique(F)) - len(edges) + len(F) == 2
+
+
 @pytest.mark.parametrize("arm", [{"abduction": 90}, {"abduction": 119, "horizontal": -28, "rotation": 68}])
 def test_no_light_comes_through_beside_a_raised_arm(built, arm):
     """From the front, under either shoulder. Beside teres major 1.8 cm2 of what lies behind the figure showed, as
@@ -321,6 +330,23 @@ def test_serratus_keeps_its_outer_side_out_under_a_raised_blade(built):
     _, hanging, F = _in_a_hang(built, "serratus_anterior")
     _, inside = rays.first_hits(hanging, F, rays.looking({"azimuth": 270, "elevation": 0}), LOOK)
     assert inside.sum() * LOOK**2 < 3e-4
+
+
+def test_the_first_slip_of_serratus_stays_on_the_ribs_in_a_shrug(built):
+    """Held by nothing at the ribs it went up with the blade, 5 cm, and came out above the collarbone."""
+    sk, (muscles, bones) = built.skeleton, (built.layers[name] for name in ("muscles", "bones"))
+    cell = {i.id: i.cell for i in built.instances}
+    slip, ribs = (np.flatnonzero(layer.cell == cell[name])
+                  for layer, name in ((muscles, "serratus_anterior_r"), (bones, "ribs_r")))  # fmt: skip
+    angle, top = (sk.positions[sk.index(name)] for name in ("blade_angle_r", "blade_top_r"))
+    V = muscles.V[slip]
+    slip = slip[(V[:, 1] > top[1] - 0.03) & (V[:, 2] > angle[2] + 0.07)]
+    assert len(slip) > 10
+    matrices = pose.matrices(sk, {"scapula": {"elevation": 10}, "shoulder": {"elevation": 20}})
+    went = [pose.skin(layer.V[own].astype(np.float64), layer.joints[own], layer.weights[own], matrices) - layer.V[own]
+            for layer, own in ((muscles, slip), (bones, ribs))]  # fmt: skip
+    beneath = cKDTree(bones.V[ribs]).query(muscles.V[slip])[1]
+    assert np.linalg.norm(went[0] - went[1][beneath], axis=1).max() < 0.015
 
 
 def test_the_check_finds_a_muscle_that_stands_off(built):

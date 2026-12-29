@@ -62,6 +62,7 @@ export interface DebugState {
   hidden?: string[]; // structures taken away, by id; left out where there are none
   stretched?: boolean; // the stretched structures shown; states copied before it was recorded lack it
   use?: boolean; // the muscles in use shown (In use); states copied before it was recorded lack it
+  deep?: boolean; // what covers deep muscles shown as glass; left out when off
   useFrom?: UseSource | null; // an own pose: the pose or clip it was taken over from, whose muscles in use it shows
   otherSide?: boolean; // the mirror image shown, an own pose recorded as written; states copied before it was recorded show the side written
   roles?: Partial<Record<Role, string[] | Record<string, number>>>; // structure ids (with intensity) by role, hmr.setRoles

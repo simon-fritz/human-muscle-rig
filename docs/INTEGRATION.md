@@ -198,7 +198,7 @@ The figure has a smooth head. For a face load its file beside the figure, give i
 
 ## Patches
 
-A patch is a cell on a covering muscle that shows a deep one beneath it. An app that highlights paints it with the first that applies: the highlight or the role of either, else the covering structure's colour. The rule in code, and the lighter model: [Patches and the lighter model](integration/lighter-model-and-patches.md).
+A patch is a cell on a covering muscle that shows a deep one beneath it. An app that highlights paints it with the highlight of the deep one, else as the covering structure. The rule in code, deep muscles at work shown through glass, and the lighter model: [Patches and the lighter model](integration/lighter-model-and-patches.md).
 
 ## The female body
 

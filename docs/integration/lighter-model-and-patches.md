@@ -14,24 +14,26 @@ Where several deep structures lie beneath, a patch lists them all: cell 378 on t
 
 A patch cell lies in the cell range of its covering structure's layer, so an app that ignores `patches` paints it in that layer's default colour and the figure looks as before. Its highlights do not: a highlighted covering structure leaves its patch spots in the default colour. Apps that highlight adopt this rule when they paint the palette, on both models. In the normal view a patch cell takes the first that applies:
 
-1. the highlight, if the covering structure's cell or the cell of any `deep` structure is highlighted;
-2. the strongest role among the covering and the `deep` structures, in the order drives, assists, holds, stretched (the stronger role wins; see [Roles](roles-and-stretch.md#roles)), at the highest intensity of that role among them;
-3. otherwise the covering structure's own paint, colour and alpha.
+1. the highlight, if the cell of any `deep` structure is highlighted;
+2. otherwise the covering structure's own paint, colour and alpha.
 
-In isolate and x-ray (full model only) it copies the covering cell: it shows whatever the covering cell shows, so the deep structure shows itself there. `surface` stays as it is. With the patch above, highlighting `iliacus_r` paints its own cell and cell 336; highlighting `sartorius_r` paints its cell and cell 336; with `iliacus_r` driving and `psoas_major_r` holding, cell 336 takes the colour of `drives`; with nothing chosen it is the sartorius's colour.
+A role of a deep structure does not show there: a spot in another colour on a muscle looks like a fault. To show the deep muscles at work, see [Deep muscles through glass](#deep-muscles-through-glass).
+
+In isolate and x-ray (full model only) it copies the covering cell: it shows whatever the covering cell shows, so the deep structure shows itself there. `surface` stays as it is. With the patch above, highlighting `iliacus_r` paints its own cell and cell 336; highlighting `sartorius_r` paints its cell and cell 336; with `iliacus_r` driving, cell 336 keeps the sartorius's colour.
 
 ```js
 const cellOf = new Map(meta.structures.map((s) => [s.id, s.cell]));
 for (const patch of meta.patches ?? []) {
-  const cells = [patch.covering, ...patch.deep].map((id) => cellOf.get(id));
-  const cover = paint[cells[0]]; // colour and alpha of the covering cell
-  if (mode !== "normal") paint[patch.cell] = cover; // isolate, x-ray
-  else if (cells.some((c) => highlighted.has(c))) paint[patch.cell] = highlight;
-  else paint[patch.cell] = strongestRole(cells) ?? cover; // the strongest of drives, assists, holds, stretched, at its highest intensity
+  const lit = mode === "normal" && patch.deep.some((id) => highlighted.has(cellOf.get(id)));
+  paint[patch.cell] = lit ? highlight : paint[cellOf.get(patch.covering)]; // colour and alpha of the covering cell
 }
 ```
 
 In RealityKit's cutout masks ([Display modes](display.md#display-modes)) a patch cell is hidden and shown with its covering cell. A patch lists the `variants` it applies on; a cell that one model does not use is harmless there, because the palette is shared. `viewer/src/engine/palette.ts` and `tools/rkcheck/Sources/Palette.swift` implement the rule.
+
+### Deep muscles through glass
+
+On the full model, `patches[]` also says what to see through: for each `deep` muscle at work, make its `covering` structures glass. Cut their cells and their patch cells out of the soft layers, as isolate does, and draw these cells alone once more as a translucent veil, as x-ray does ([Display modes](display.md#display-modes)). Take the muscles of the whole movement, not of the moment, so that nothing turns to glass while it plays. The viewer has this as the switch "Deep muscles", off at first, and names the muscles at work beneath the surface in its legend.
 
 ## The lighter model
 

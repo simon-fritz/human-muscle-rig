@@ -24,6 +24,7 @@ type Uses = Pick<
   | "highlight"
   | "hidden"
   | "stretchShown"
+  | "deepShown"
   | "useShown"
   | "otherSide"
   | "roles"
@@ -37,6 +38,7 @@ type Uses = Pick<
   | "setMode"
   | "setHighlight"
   | "setHidden"
+  | "setDeepShown"
   | "setRoles"
   | "setOtherSide"
 >;
@@ -93,6 +95,7 @@ export class DebugStates {
       ...(this.#viewer.hidden.size && { hidden: idsOf(this.#viewer.hidden) }),
       stretched: this.#viewer.stretchShown,
       use: this.#viewer.useShown,
+      ...(this.#viewer.deepShown && { deep: true }),
       otherSide: this.#viewer.otherSide,
       roles: this.#viewer.roles,
       pose: this.#figure.pose && this.#figure.motion.refOf("pose", this.#figure.pose),
@@ -150,6 +153,7 @@ export class DebugStates {
     if (s.highlight) this.#viewer.setHighlight(cells(s.highlight));
     // a whole state names what is hidden where something is
     if (s.hidden || (s.about !== undefined && this.#viewer.hidden.size)) this.#viewer.setHidden(cells(s.hidden ?? []));
+    if (s.deep !== undefined || s.about !== undefined) this.#viewer.setDeepShown(!!s.deep); // a whole state names it where it is on
     if (s.roles) this.#viewer.setRoles(s.roles);
     if (s.stretched !== undefined) this.#viewer.stretchShown = s.stretched;
     if (s.use !== undefined) this.#viewer.useShown = s.use;

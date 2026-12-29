@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { type Meta, type Palette, type Rgb, layersOf } from "./meta";
-import { ROLES, type Roles, intensities, roleColor } from "./roles";
 
 /** Highlight colour; the UI accent (--accent in styles/base.css) is the same red. */
 export const HIGHLIGHT: Rgb = [214, 48, 38];
@@ -41,14 +40,13 @@ export interface PaintOptions {
   solidOnly?: boolean;
   /** Cells in colours of their own (engine/roles.ts), shown like highlighted ones; the highlight wins. */
   colored?: ReadonlyMap<number, Rgb>;
-  /** The cells behind `colored`, by role: a patch takes the strongest role among its structures, then intensity. */
-  roles?: Roles;
-  /** Their colours are those of the work at one moment (engine/roles.ts). */
-  atWork?: boolean;
   /** Patch cells copy their covering cell: isolate and x-ray, the veil of x-ray too. Default: with `solidOnly`. */
   copyPatches?: boolean;
   /** Cells on the brighter shade ramp in any mode: deep structures that what was taken away may bare. */
   bared?: ReadonlySet<number>;
+  /** Cells of structures drawn as glass: cut out, or on the `veil` all there is. */
+  glass?: ReadonlySet<number>;
+  veil?: boolean;
 }
 
 interface Paint {
@@ -57,33 +55,17 @@ interface Paint {
   floor: number;
 }
 
-// The paint of every patch cell (meta.patches, docs/INTEGRATION.md "Patches"). In the normal view the first that
-// applies: the highlight of the covering or of a deep structure, the strongest role among them, the covering's own
-// paint. Isolate and x-ray copy the covering cell, so that the deep structure shows itself there.
+// The paint of every patch cell (meta.patches, docs/INTEGRATION.md "Patches"): in the normal view the highlight of a deep
+// structure beneath, unless its covering is glass, else the covering's own paint, which isolate and x-ray copy.
 function paintPatches(paints: Paint[], meta: Meta, options: PaintOptions) {
   if (!meta.patches?.length) return;
-  const { highlight, colored, roles, atWork, solidOnly, copyPatches = solidOnly } = options;
+  const { highlight, solidOnly, copyPatches = solidOnly, glass } = options;
   const cellOf = new Map(meta.structures.map((s) => [s.id, s.cell]));
-  const byRole = ROLES.map((role) => intensities(roles?.[role]));
-  const shown = { alpha: 255, floor: meta.palette.shadeMin };
   for (const patch of meta.patches) {
     const cover = cellOf.get(patch.covering);
     if (cover === undefined) continue;
-    paints[patch.cell] = paints[cover];
-    if (copyPatches) continue;
-    const cells = [cover, ...patch.deep.map((id) => cellOf.get(id)).filter((c): c is number => c !== undefined)];
-    if (cells.some((c) => highlight.has(c))) {
-      paints[patch.cell] = { ...shown, base: HIGHLIGHT };
-      continue;
-    }
-    for (const [i, role] of ROLES.entries()) {
-      // the strongest role among them, at its highest intensity there
-      const found = cells.filter((c) => byRole[i].has(c));
-      if (!found.length) continue;
-      const cell = found.reduce((a, b) => (byRole[i].get(b)! > byRole[i].get(a)! ? b : a));
-      paints[patch.cell] = { ...shown, base: colored?.get(cell) ?? roleColor(role, byRole[i].get(cell), atWork) };
-      break;
-    }
+    const lit = !copyPatches && !glass?.has(cover) && patch.deep.some((id) => highlight.has(cellOf.get(id) ?? -1));
+    paints[patch.cell] = lit ? { base: HIGHLIGHT, alpha: 255, floor: meta.palette.shadeMin } : paints[cover];
   }
 }
 
@@ -91,7 +73,7 @@ function paintPatches(paints: Paint[], meta: Meta, options: PaintOptions) {
 // coloured get alpha 0, and the shown ones use a brighter shade ramp: their baked occlusion came from
 // neighbours that are hidden or translucent then. So do the `bared` ones, whose neighbours were taken away.
 export function paintPalette(texture: THREE.DataTexture, meta: Meta, options: PaintOptions) {
-  const { highlight, solidOnly = false, colored } = options;
+  const { highlight, solidOnly = false, colored, glass, veil = false } = options;
   const { cells, cellPixels, rows, width, shadeMin, isolateShadeMin } = meta.palette;
   const { colors, soft } = defaultCellColors(meta);
   const data = texture.image.data as Uint8Array;
@@ -101,7 +83,7 @@ export function paintPalette(texture: THREE.DataTexture, meta: Meta, options: Pa
     const lit = own !== undefined;
     paints.push({
       base: own ?? colors[c],
-      alpha: solidOnly && soft.has(c) && !lit ? 0 : 255,
+      alpha: (solidOnly && soft.has(c) && !lit) || (glass && glass.has(c) !== veil) ? 0 : 255,
       floor: (solidOnly && lit) || options.bared?.has(c) ? isolateShadeMin : shadeMin,
     });
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ROLES, atWorkRamp } from "../engine/roles";
   import { t } from "../i18n";
+  import { plainName } from "../selection";
   import type { Viewer } from "../state.svelte";
 
   // how to read the colours of the switches In use and Stretched: each colour from none (light, or the grey of a muscle at
@@ -11,6 +12,9 @@
   const use = $derived(viewer.useShown ? viewer.figure.use : null);
   const roles = $derived(ACTIVATION.filter((role) => use?.[role]));
   const atWork = $derived(viewer.figure.atWork);
+  // in use without a colour on the surface
+  const beneath = $derived(viewer.useShown && viewer.mode === "normal" ? viewer.figure.beneath : []);
+  const names = $derived([...new Set(beneath.map((s) => plainName(s, lang)))].join(", "));
 </script>
 
 {#if viewer.useShown || viewer.stretchShown}
@@ -31,6 +35,16 @@
     {#if viewer.stretchShown || (roles.length && !atWork)}
       <p class="ends">
         {t(lang, !viewer.stretchShown ? "lightDark" : roles.length && !atWork ? "lightDarkBoth" : "lightDarkFar")}
+      </p>
+    {/if}
+    {#if names}
+      <p class="ends">
+        {t(lang, "beneath", { names })}
+        {#if !viewer.solidOnly}
+          <button class="link" onclick={() => viewer.setDeepShown(!viewer.deepShown)}>
+            {t(lang, viewer.deepShown ? "hideIt" : "showBeneath")}
+          </button>
+        {/if}
       </p>
     {/if}
   </div>

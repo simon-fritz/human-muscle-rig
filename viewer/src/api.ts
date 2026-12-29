@@ -26,6 +26,8 @@ export interface Hmr {
   setStretchShown(on: boolean): void;
   /** Show the muscles the pose or clip uses (`use` of the metadata). */
   setUseShown(on: boolean): void;
+  /** Show the deep muscles through what covers them, in the solid view of the full model. */
+  setDeepShown(on: boolean): void;
   /** Show the mirror image of what is shown; not while the Joints tab is open. */
   setOtherSide(on: boolean): void;
   setLayers(flags: Record<string, boolean>): void;
@@ -59,6 +61,7 @@ export function createApi(viewer: Viewer): Omit<Hmr, "ready"> {
     setRoles: (roles) => viewer.setRoles(roles),
     setStretchShown: (on) => viewer.setStretchShown(on),
     setUseShown: (on) => viewer.setUseShown(on),
+    setDeepShown: (on) => viewer.setDeepShown(on),
     setOtherSide: (on) => viewer.setOtherSide(on),
     setLayers: (flags) => viewer.setLayers(flags),
     setHead: (head) => viewer.setHead(head, false),

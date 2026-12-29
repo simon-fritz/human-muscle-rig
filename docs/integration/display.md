@@ -53,7 +53,7 @@ Any azimuth; elevations from −15° (from below) to +60° (from above). The dis
 | isolate | only the chosen soft-tissue structures, on the bones | palette alpha 0 for the other cells, `alphaTest: 0.5` | separate mask texture, see below |
 | x-ray | the chosen structures solid, all other soft tissue as a translucent veil over the bones | isolate, plus the soft layers once more, translucent | isolate, plus a second instance of the figure, translucent |
 
-Deep muscles are hidden under superficial ones in the normal view; x-ray and isolate show them, and in the normal view their patches show where they lie under the surface of others ([Patches](lighter-model-and-patches.md#patches)). The lighter model has the normal mode only. With nothing chosen, x-ray shows the bones through the veil.
+Deep muscles are hidden under superficial ones in the normal view; x-ray and isolate show them, and in the normal view their patches show a highlighted one under the surface of others ([Patches](lighter-model-and-patches.md#patches)), or what covers them turns to glass ([Deep muscles through glass](lighter-model-and-patches.md#deep-muscles-through-glass)). The lighter model has the normal mode only. With nothing chosen, x-ray shows the bones through the veil.
 
 In isolate and x-ray, paint the chosen cells with `palette.isolateShadeMin` as the shade floor: their baked shading came from neighbours that are now hidden and would be too dark.
 

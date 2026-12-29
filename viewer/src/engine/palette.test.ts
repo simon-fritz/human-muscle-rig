@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Meta } from "./meta";
 import { HIGHLIGHT, createPaletteTexture, paintPalette } from "./palette";
-import { ROLE_COLORS, roleColor, roleColors } from "./roles";
+import { ROLE_COLORS, roleColors } from "./roles";
 
 const meta = {
   palette: { cells: 4, cellPixels: 2, rows: 3, width: 8, height: 3, shadeMin: 0.5, isolateShadeMin: 0.75 },
@@ -116,7 +116,6 @@ function painted(options: Options) {
 
 const roles = (given: Parameters<typeof roleColors>[0]) => ({
   highlight: new Set<number>(),
-  roles: given,
   colored: roleColors(given),
 });
 
@@ -135,49 +134,15 @@ describe("patches in the normal view", () => {
     expect(painted({ highlight: new Set([5]) })(PATCH)).toEqual([...MUSCLE, 255]); // not a structure of the patch
   });
 
-  it("take the strongest role among their structures, in the order of ROLES", () => {
-    const stretched = painted(roles({ stretched: [COVER], holds: [3] }));
-    expect(stretched(PATCH)).toEqual([...ROLE_COLORS.holds, 255]);
-    const drives = painted(roles({ holds: [COVER], assists: [3], drives: [4] }));
-    expect(drives(PATCH)).toEqual([...ROLE_COLORS.drives, 255]);
-    expect(drives(COVER)).toEqual([...ROLE_COLORS.holds, 255]); // the covering cell keeps its own
-    expect(painted(roles({ stretched: [5] }))(PATCH)).toEqual([...MUSCLE, 255]);
-  });
-
-  it("take the role before the intensity, and of that role the highest intensity among them", () => {
-    const given = {
-      drives: new Map([[3, 0.2]]),
-      assists: new Map([
-        [COVER, 1],
-        [4, 0.9],
-      ]),
-    };
-    expect(painted(roles(given))(PATCH)).toEqual([...roleColor("drives", 0.2), 255]);
-    const assists = {
-      assists: new Map([
-        [COVER, 0.3],
-        [4, 0.9],
-      ]),
-    };
-    expect(painted(roles(assists))(PATCH)).toEqual([...roleColor("assists", 0.9), 255]);
-    expect(painted(roles(assists))(COVER)).toEqual([...roleColor("assists", 0.3), 255]);
-  });
-
-  it("show the covering structure's role when only it has one, and the colour the app chose", () => {
-    expect(painted(roles({ assists: [COVER] }))(PATCH)).toEqual([...ROLE_COLORS.assists, 255]);
-    const own = new Map<number, [number, number, number]>([[3, [0, 100, 200]]]);
-    expect(painted({ highlight: new Set(), roles: { drives: [3] }, colored: own })(PATCH)).toEqual([0, 100, 200, 255]);
+  it("keep the covering structure's role or none, whatever the deep ones do", () => {
+    const holds = painted(roles({ holds: [COVER], drives: [3, 4] }));
+    expect(holds(PATCH)).toEqual([...ROLE_COLORS.holds, 255]);
+    expect(painted(roles({ drives: [3, 4] }))(PATCH)).toEqual([...MUSCLE, 255]);
   });
 
   it("put the highlight before every role", () => {
     const cell = painted({ ...roles({ drives: [COVER, 3] }), highlight: new Set([4]) });
     expect(cell(PATCH)).toEqual([...HIGHLIGHT, 255]);
-  });
-
-  it("copy the covering paint when the roles are not given", () => {
-    const colored = new Map<number, [number, number, number]>([[COVER, [0, 100, 200]]]);
-    expect(painted({ highlight: new Set(), colored })(PATCH)).toEqual([0, 100, 200, 255]);
-    expect(painted({ highlight: new Set(), colored: new Map([[3, [0, 100, 200]]]) })(PATCH)).toEqual([...MUSCLE, 255]);
   });
 
   it("shade like any cell, from shadeMin to full colour", () => {
@@ -210,5 +175,21 @@ describe("patches in isolate and x-ray", () => {
     const veil = painted({ highlight: new Set([3]), copyPatches: true });
     expect(veil(PATCH)).toEqual([...MUSCLE, 255]);
     expect(painted({ highlight: new Set([3]) })(PATCH)).toEqual([...HIGHLIGHT, 255]);
+  });
+});
+
+describe("glass", () => {
+  const glass = new Set([COVER]);
+  const chosen = { ...roles({ holds: [COVER], drives: [3] }), highlight: new Set([4]), glass };
+
+  it("is cut out of the figure with its patches, and nothing else is", () => {
+    const cell = painted(chosen);
+    expect([COVER, PATCH, 3, 4, 5].map((c) => cell(c)[3])).toEqual([0, 0, 255, 255, 255]);
+  });
+
+  it("is all there is of the veil, in its own paint", () => {
+    const cell = painted({ ...chosen, veil: true });
+    expect([COVER, PATCH, 3, 4, 5].map((c) => cell(c)[3])).toEqual([255, 255, 0, 0, 0]);
+    expect(cell(PATCH)).toEqual([...ROLE_COLORS.holds, 255]);
   });
 });

@@ -285,7 +285,7 @@ export function litAsItsFront(shader: { fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader.replace(LIT, () => AS_ITS_FRONT);
 }
 
-// `map` carries the mode in its alpha (0 = not drawn by the cutout material); `veilMap` is opaque throughout.
+// `map` and `veilMap` carry in their alpha what the cutout material and the veil leave out (0).
 function makeMaterials(map: THREE.Texture, veilMap: THREE.Texture, doubleSided = false): Materials {
   const side = doubleSided ? THREE.DoubleSide : THREE.FrontSide; // a fold of the lighter surface shows its own colour
   const opaque = new THREE.MeshStandardMaterial({ map, roughness: 0.75, metalness: 0, side });
@@ -303,7 +303,7 @@ function makeMaterials(map: THREE.Texture, veilMap: THREE.Texture, doubleSided =
   });
   if (doubleSided) for (const material of [opaque, cutout, veil]) material.onBeforeCompile = litAsItsFront;
   for (const material of [opaque, cutout]) shaded(material); // the veil keeps the shade baked into it
-  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true });
+  const depthOnly = new THREE.MeshBasicMaterial({ map: veilMap, alphaTest: 0.5, colorWrite: false, transparent: true });
   return { opaque, cutout, veil, depthOnly };
 }
 
@@ -357,13 +357,14 @@ function applyVisibility(model: Model) {
 // isolate: only soft layers use the cutout.
 // xray: the same, plus every soft layer once more as a translucent veil (depth pre-pass, then blended);
 // at opacity 0 there is no veil, so it is drawn exactly like isolate.
-export function setMode(model: Model, mode: Mode, opacity: number) {
+// normal with `glass`: what the palette has as glass is cut out, and drawn as such a veil.
+export function setMode(model: Model, mode: Mode, opacity: number, glass = false) {
   const slots = [...new Set(Object.values(model.layers).map((l) => l.of))]; // one veil for what is shown together
   for (const l of Object.values(model.layers)) {
     const soft = SOFT_LAYERS.has(l.of);
     l.veil.opacity = opacity;
-    l.mesh.material = soft && mode !== "normal" ? l.cutout : l.opaque;
-    l.veiled = soft && mode === "xray" && opacity > 0;
+    l.mesh.material = soft && (mode !== "normal" || glass) ? l.cutout : l.opaque;
+    l.veiled = soft && (mode === "xray" || glass) && opacity > 0;
     if (soft && mode !== "normal" && !l.veiled)
       l.mesh.layers.disable(SHADE_LAYER); // what is not there throws no shadow
     else l.mesh.layers.enable(SHADE_LAYER);

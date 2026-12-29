@@ -25,6 +25,7 @@ export interface Drawn {
   layers: Record<string, boolean>;
   useShown: boolean;
   stretchShown: boolean;
+  deepShown: boolean;
   otherSide: boolean;
   centre: Centre;
 }

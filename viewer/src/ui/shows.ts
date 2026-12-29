@@ -1,4 +1,5 @@
 import Activity from "@lucide/svelte/icons/activity";
+import Blend from "@lucide/svelte/icons/blend";
 import CaretsToAxisDashedVertical from "@lucide/svelte/icons/carets-to-axis-dashed-vertical";
 import Crosshair from "@lucide/svelte/icons/crosshair";
 import MoveHorizontal from "@lucide/svelte/icons/move-horizontal";
@@ -53,6 +54,19 @@ export const SHOWS: Show[] = [
       t(viewer.lang, "stretchedNote", { percent: percent(viewer.lang, viewer.figure.stretch.threshold - 1) }),
     on: (viewer) => viewer.stretchShown,
     set: (viewer, on) => viewer.setStretchShown(on),
+  },
+  {
+    id: "deep",
+    icon: Blend,
+    colour: false,
+    label: "deep",
+    note: (viewer) => t(viewer.lang, "deepNote"),
+    off(viewer) {
+      if (viewer.solidOnly) return t(viewer.lang, viewer.compare ? "notInCompare" : "notOnLite");
+      return viewer.mode === "normal" ? null : t(viewer.lang, "deepInModes");
+    },
+    on: (viewer) => viewer.deepShown,
+    set: (viewer, on) => viewer.setDeepShown(on),
   },
   {
     id: "centre",

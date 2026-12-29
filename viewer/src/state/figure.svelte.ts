@@ -45,7 +45,7 @@ import { type Picker, createPicker } from "../engine/pick";
 import { Materials, loadSetups, propsOf, showSetup } from "../engine/props";
 import { type Angles, Rig, fromRotations, toRotations } from "../engine/rig";
 import { placeRings, ringGrip, ringHold, ringsOf } from "../engine/rings";
-import { type Role, type Roles, ROLES, roleColors } from "../engine/roles";
+import { type Role, type Roles, ROLES, intensities, roleColors } from "../engine/roles";
 import { Stretch } from "../engine/stretch";
 import { paintedCells, surfaceCells } from "../selection";
 import { MotionFiles, type Shelf, type Shelved, readLibrary } from "./files";
@@ -64,6 +64,8 @@ export interface Choices {
   readonly roles: Partial<Record<Role, Record<string, number>>>;
   readonly useShown: boolean;
   readonly stretchShown: boolean;
+  /** What covers deep muscles is glass; the full model's alone. */
+  readonly deepShown: boolean;
   readonly otherSide: boolean;
   readonly layers: Record<string, boolean>;
   /** The full model's head, with its face or plain. */
@@ -378,6 +380,13 @@ export class Figure {
     return this.useFrom?.kind === "clip" && !!this.clips[this.useFrom.name]?.effort;
   }
 
+  /** The muscles in use that others hide: those that `deepShown` bares. */
+  get beneath(): Structure[] {
+    const works = new Set(Object.values(this.use ?? {}).flatMap((by) => Object.keys(by)));
+    const deep = new Set((this.meta.patches ?? []).flatMap((patch) => patch.deep));
+    return this.meta.structures.filter((s) => works.has(s.id) && deep.has(s.id) && !s.surface);
+  }
+
   // The muscles in use as they show, at the time of the clip or of its frame that was taken over.
   #useNow(): Use | null {
     const from = this.useFrom;
@@ -398,8 +407,25 @@ export class Figure {
     const face = (this.meta.face?.layers ?? []).map((l) => [l.id, this.head === "face" && !!on[l.with!]]);
     const limbs = this.meta.layers.filter((l) => l.with).map((l) => [l.id, !!on[l.with!]]);
     model.setLayerVisibility(full, { ...on, ...Object.fromEntries([...limbs, ...face]) });
-    model.setMode(full, this.#choices.mode, this.#choices.opacity);
+    model.setMode(full, this.#choices.mode, this.#choices.opacity, this.#seesThrough);
     this.#hooks.redraw();
+  }
+
+  get #seesThrough(): boolean {
+    const { deepShown, mode } = this.#choices;
+    return deepShown && mode === "normal" && this.variant === "full" && !this.compare;
+  }
+
+  // The cells drawn as glass: what covers the deep muscles in use or highlighted, or all of them where none is. What is
+  // highlighted itself stays solid.
+  #glass(roles: Roles): ReadonlySet<number> {
+    const { highlight } = this.#choices;
+    const sought = new Set(highlight);
+    for (const role of ROLES) if (role !== "stretched") for (const c of intensities(roles[role]).keys()) sought.add(c);
+    const patches = this.meta.patches ?? [];
+    const over = patches.filter(({ deep }) => deep.some((id) => sought.has(this.cellOf.get(id) ?? -1)));
+    const covers = (over.length ? over : patches).map(({ covering }) => this.cellOf.get(covering)!);
+    return new Set(covers.filter((cell) => !highlight.has(cell)));
   }
 
   // The cells taken away, with those of the patches on them; none in the comparison, which shows the full model whole.
@@ -1229,12 +1255,13 @@ export class Figure {
     );
     const colored = roleColors(roles, atWork);
     const solidOnly = this.#choices.mode !== "normal";
+    const glass = this.#seesThrough ? this.#glass(roles) : undefined;
     const bared =
-      this.variant === "full" && this.#hidden().size
+      glass || (this.variant === "full" && this.#hidden().size)
         ? (this.#deep ??= model.deepCells(this.models.full!, this.meta))
         : undefined;
-    paintPalette(this.palette, this.meta, { highlight, colored, roles, atWork, solidOnly, bared });
-    paintPalette(this.veilPalette, this.meta, { highlight, colored, roles, atWork, copyPatches: solidOnly });
+    paintPalette(this.palette, this.meta, { highlight, colored, solidOnly, bared, glass });
+    paintPalette(this.veilPalette, this.meta, { highlight, colored, copyPatches: solidOnly, glass, veil: true });
     for (const v of this.shown) this.pickers[v]!.sync(this.palette); // the hidden model has no pick
     this.#hooks.redraw();
   }

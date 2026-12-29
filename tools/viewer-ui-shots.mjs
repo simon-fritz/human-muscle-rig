@@ -16,7 +16,7 @@ const langs = arg("lang", "en").split(",");
 const themes = arg("theme", "light,dark").split(",");
 const PAGES = 3; // at once, each some 500 MB
 
-// An item of the rail over the figure by its kind (mode, models, layers, scene, other-side, use, stretch, centre), or of
+// An item of the rail over the figure by its kind (mode, models, layers, scene, other-side, use, stretch, deep, centre), or of
 // the view's buttons at its right (previous, reset, frame, zoom-in, zoom-out, view-menu, full-screen).
 const rail = (page, kind) => page.locator(`:is(.rail, .view-tools) .${kind} > .rail-button`);
 
@@ -167,7 +167,14 @@ const SCENES = [
     },
   ],
   ["in-use-stretched", async (page) => press(page, "stretch")], // both, and both ramps
-  ["other-side", async (page) => press(page, "other-side")], // the same, right and left changed over
+  ["in-use-deep", async (page) => page.locator(".stage-foot .legend .link").click()], // what covers deep muscles is glass
+  [
+    "other-side", // the same without the glass, right and left changed over
+    async (page) => {
+      await press(page, "deep");
+      await press(page, "other-side");
+    },
+  ],
   [
     "in-use-no-data", // says so, the stretch stays
     async (page) => {
@@ -428,9 +435,16 @@ const PHONE = [
     },
   ],
   [
-    "other-side",
+    "in-use-deep",
     async (page) => {
       await tab(page, "view");
+      await toggle(page, 3);
+    },
+  ],
+  [
+    "other-side",
+    async (page) => {
+      await toggle(page, 3);
       await toggle(page, 0);
     },
   ],

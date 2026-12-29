@@ -98,8 +98,8 @@ def role_paint(roles, ramps, patches, cell_of, surfaces):
     """{cell: sRGB} of a shot's roles in the normal view (docs/INTEGRATION.md "Roles" and "Patches").
 
     A structure shows its first role at its intensity, and the fasciae over it (`surfaces`, {id: [(cover, cell)]})
-    with it; a patch cell the strongest role among its covering and deep structures, at the highest intensity
-    there. roles: {role: {structure id: intensity}}; patches: [{cell, covering, deep}]; cell_of: {id: cell}.
+    with it; a patch cell what its covering structure shows. roles: {role: {structure id: intensity}};
+    patches: [{cell, covering, deep}]; cell_of: {id: cell}.
     """
     by_role = []
     for role in ROLES:
@@ -113,12 +113,9 @@ def role_paint(roles, ramps, patches, cell_of, surfaces):
         for cell, intensity in cells.items():
             colors.setdefault(cell, role_color(ramps, role, intensity))
     for p in patches:
-        own = [cell_of.get(sid) for sid in (p["covering"], *p["deep"])]
-        for role, cells in by_role:
-            found = [cells[c] for c in own if c in cells]
-            if found:
-                colors[p["cell"]] = role_color(ramps, role, max(found))
-                break
+        cover = cell_of.get(p["covering"])
+        if cover in colors:
+            colors[p["cell"]] = colors[cover]
     return colors
 
 

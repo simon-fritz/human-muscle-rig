@@ -44,9 +44,8 @@ enum PaletteBuilder {
     /// With `isolate`, those cells use the brighter shade ramp: their baked occlusion came from
     /// neighbours that are hidden in that mode.
     ///
-    /// Patch cells (`meta.patches`) follow docs/INTEGRATION.md "Patches". Normal view: the highlight of the covering
-    /// or of a deep structure, else the strongest role among them at the highest intensity among those that have
-    /// it, else what the covering structure's cell shows. With `isolate` (also x-ray): what the covering cell shows.
+    /// Patch cells (`meta.patches`) follow docs/INTEGRATION.md "Patches". Normal view: the highlight of a deep
+    /// structure, else what the covering structure's cell shows. With `isolate` (also x-ray): what that cell shows.
     /// Opacity masks follow the same rule, see `withPatches`.
     static func image(_ meta: Metadata, highlight: Set<Int>, highlightColor: [Int], roles: [Role] = [],
                       isolate: Bool = false) -> CGImage {
@@ -65,12 +64,8 @@ enum PaletteBuilder {
             guard let cover = meta.cell(ofStructure: patch.covering) else { continue }
             paints[patch.cell] = paints[cover]
             if isolate { continue }
-            let cells = [cover] + patch.deep.compactMap { meta.cell(ofStructure: $0) }
-            if cells.contains(where: highlight.contains) {
+            if patch.deep.compactMap({ meta.cell(ofStructure: $0) }).contains(where: highlight.contains) {
                 paints[patch.cell] = Paint(base: highlightColor, floor: p.shadeMin)
-            } else if let role = roles.first(where: { r in cells.contains { r.cells[$0] != nil } }) {
-                let intensity = cells.compactMap { role.cells[$0] }.max()!
-                paints[patch.cell] = Paint(base: role.color(at: intensity), floor: p.shadeMin)
             }
         }
         var px = [UInt8](repeating: 0, count: p.width * p.height * 4)

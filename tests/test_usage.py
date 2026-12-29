@@ -86,10 +86,10 @@ def test_a_role_runs_from_its_light_colour_to_its_full_one():
     assert fixtures.role_color({"r": {"light": [0, 0, 0], "full": [3, 5, 255]}}, "r", 0.5) == (2, 3, 128)  # half up
 
 
-def test_a_shot_paints_the_first_role_its_fasciae_and_patches_by_role_then_intensity():
-    cell_of = {"a": 1, "b": 2, "c": 3, "fascia": 9}
+def test_a_shot_paints_the_first_role_its_fasciae_and_patches_as_what_covers_them():
+    cell_of = {"a": 1, "b": 2, "c": 3, "d": 4, "fascia": 9}
     surfaces = {"a": [("fascia", 9)], "c": [("fascia", 9)]}
-    patches = [{"cell": 20, "covering": "a", "deep": ["b", "c"]}, {"cell": 21, "covering": "c", "deep": []}]
+    patches = [{"cell": 20, "covering": "a", "deep": ["b", "c"]}, {"cell": 21, "covering": "d", "deep": ["b"]}]
     roles = {"assists": {"a": 0.2, "b": 0.9}, "holds": {"b": 0.1, "c": 1.0}, "stretched": {"b": 1.0}}
     paint = fixtures.role_paint(roles, RAMPS, patches, cell_of, surfaces)
     color = lambda role, t: fixtures.role_color(RAMPS, role, t)  # noqa: E731
@@ -97,8 +97,8 @@ def test_a_shot_paints_the_first_role_its_fasciae_and_patches_by_role_then_inten
     assert paint[2] == color("assists", 0.9)  # its first role
     assert paint[3] == color("holds", 1.0)
     assert paint[9] == color("assists", 0.2)  # over a and c: the first role, at the most intensity it has there
-    assert paint[20] == color("assists", 0.9)  # the strongest role among its structures, then the most intensity
-    assert paint[21] == color("holds", 1.0)
+    assert paint[20] == paint[1]
+    assert 21 not in paint  # over one that has a role, on one that has none
 
 
 # ---- the built model

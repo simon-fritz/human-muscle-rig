@@ -68,8 +68,8 @@ def test_colours_that_read_as_one_make_one_region():
 
 
 @pytest.mark.parametrize("variant", ["full", "lite"])
-def test_the_flank_in_the_bottom_of_the_squat_in_use_reads_clean(release, variant):
-    # the owner's case: the transversus abdominis holds under the external oblique, which has no role
+def test_a_structure_shows_one_colour_while_deep_muscles_work_under_it(release, variant):
+    # the transversus abdominis holds under the external oblique, which has no role
     m, lattice = getattr(release, variant), patches.Lattice.load()
     meta = json.load(open(DIST / "human-muscle-rig.json"))
     spec = json.load(open(BUILD / "verify" / "shots.json"))
@@ -81,10 +81,4 @@ def test_the_flank_in_the_bottom_of_the_squat_in_use_reads_clean(release, varian
     use = meta["poses"]["squat_bottom"]["use"]
     for cell, rgb in fixtures.role_paint(use, spec["roleColors"], meta["patches"], cell_of, surfaces).items():
         colours[cell] = rgb
-    of = Regions(m, variant, lattice)
-    found = of.judge(colours)
-    assert "external_oblique_r" in found  # the deep muscle shows through it
-    # but for a splinter of 4 mm2 where three muscles of the belly wall meet, 2 mm across
-    assert all(not islands and of.area[out].sum() < 5e-6 for islands, out in found.values()), {
-        name: (len(islands), len(out)) for name, (islands, out) in found.items() if islands or len(out)
-    }
+    assert Regions(m, variant, lattice).judge(colours) == {}
