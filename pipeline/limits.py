@@ -583,6 +583,22 @@ class Together:
         rhythm = pose.rhythm(self.rhythm, bone * mirror, u) if self.rhythm else np.zeros(len(u))
         return np.stack([np.degrees(lift), np.degrees(plane), np.degrees(turn), rhythm], axis=-1)
 
+    def arm_reach(self, arm, against_chest, elbow):
+        """The first rule broken by this shoulder and elbow together, or None. Other joints stay out of the solve."""
+        if arm not in self.arms:
+            return None
+        X = np.zeros((1, len(self.column)))
+        first = self.column[f"{arm}.{ARM[0]}"]
+        X[:, first : first + len(ARM)] = self.arm(arm, against_chest[None])
+        fore = f"forearm{arm[-2:]}.flexion"
+        X[0, self.column[fore]] = elbow
+        for rule, parts in zip(self.rules, self._parts):
+            if rule["name"] in ("arm_lift", "arm_turn", "triceps"):
+                key = next(iter(rule["parts"][0]["of"]))
+                if (key == fore or key.startswith(f"{arm}.")) and self._past_rule(rule, parts, X, "limit")[0] > SLACK:
+                    return rule["name"]
+        return None
+
     # ---- how far past each term
 
     def excess(self, poses, level="limit"):
