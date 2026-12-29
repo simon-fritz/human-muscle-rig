@@ -42,7 +42,7 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 - [38. The arm takes the blade's share behind the body](38-arm-behind-the-body.md)
 - [39. A joint range widens only for a case that needs it](39-ranges-widen-for-a-case.md)
 - [22. What a body can take is data](22-limits-of-a-pose-are-data.md)
-- [63. The limbs' muscles get their shape from volumes solved before a release](63-muscles-from-solved-volumes.md)
+- [64. The limbs' muscles get their shape from volumes solved before a release](64-muscles-from-solved-volumes.md)
 
 ## Poses, holds and clips
 
@@ -67,7 +67,7 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 - [20. Whatever something holds is judged for balance](20-balance.md)
 - [41. A figure held by equipment is judged by statics](41-balance-on-equipment.md)
 - [42. Contact with equipment is measured through the body](42-contact-measured-through-the-body.md)
-- [11. Which muscles work is given, what stretches is computed](11-roles-and-stretch.md)
+- [63. How hard muscles work is worked out from the pose](63-muscle-work-is-worked-out.md)
 
 ## Files and builds
 
@@ -101,6 +101,7 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 
 ## Superseded
 
+- [11. Which muscles work is given, what stretches is computed](11-roles-and-stretch.md)
 - [13.5. Deep muscles show as patches on what covers them](13.5-deep-muscles-as-patches.md)
 
 ## A new record
