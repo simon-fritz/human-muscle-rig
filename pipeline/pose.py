@@ -134,6 +134,12 @@ def girdle(skeleton, rule, side):
     return chain[::-1]
 
 
+def humerus_axis(skeleton, arm):
+    along = skeleton.bone(arm)
+    axis = skeleton.axes[skeleton.names[arm]].get("rotation", along)
+    return axis if axis @ along > 0 else -axis
+
+
 def rhythm(rule, bone, direction):
 
     def share(degrees):
@@ -150,8 +156,7 @@ def _shoulders(own):
     rule = sk.config.get("drivers", {}).get("shoulder_rhythm")
     for side in ("_r", "_l") if rule else ():
         arm = sk.index(rule["arm"] + side)
-        bone = sk.positions[sk.child(arm)] - sk.positions[arm]
-        bone /= np.linalg.norm(bone)
+        bone = humerus_axis(sk, arm)
         turned = [(sk.index(joint + side), joint + side, parts) for joint, parts in split(rule).items()]
         out.append((rule, arm, bone, turned, girdle(sk, rule, side)))
     return out
