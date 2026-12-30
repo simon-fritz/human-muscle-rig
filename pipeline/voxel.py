@@ -5,7 +5,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 from skimage import measure
 
-from . import meshops, parallel
+from . import meshops, native, parallel
 
 
 @dataclass(frozen=True)
@@ -161,6 +161,40 @@ def _nearer(line, best, reach):
 
 
 def _squares(solid, reach):
+    if not solid.size:
+        return np.empty(solid.shape, np.float32)
+    if sum((n - 1) ** 2 for n in solid.shape) > 1 << (np.finfo(np.float32).nmant + 1):
+        return _squares_numpy(solid, reach)
+    bits, values, small = (np.ctypeslib.ndpointer(t, flags="C_CONTIGUOUS") for t in (bool, np.float32, np.int32))
+    first = native.compiled("voxel", "first_axis", native.WHOLE, native.WHOLE, bits, values)
+    more = native.compiled("voxel", "next_axis", *([native.WHOLE] * 5), values, values, small)
+    if first is None or more is None:
+        return _squares_numpy(solid, reach)
+    solid = np.ascontiguousarray(solid, dtype=bool)
+    n, h, w = solid.shape
+    limit = max(0, int(min(reach, max(n, h))))
+    out = np.empty(solid.shape, np.float32)
+
+    def room(length):
+        return np.empty((length, 64), np.float32), np.empty((3, length), np.int32)
+
+    def planes(part):
+        first((part.stop - part.start) * h, w, solid[part], out[part])
+        work, indices = room(h)
+        for k in range(part.start, part.stop):
+            more(h, w, w, limit, work.shape[1], out[k], work, indices)
+
+    def columns(part):
+        work, indices = room(n)
+        start = out.reshape(-1)[part.start * w :]
+        more(n, (part.stop - part.start) * w, h * w, limit, work.shape[1], start, work, indices)
+
+    parallel.tmap(planes, _planes(n, h * w))
+    parallel.tmap(columns, _planes(h, n * w))
+    return out
+
+
+def _squares_numpy(solid, reach):
     out = np.empty(solid.shape, np.float32)
     z, none = np.arange(solid.shape[2], dtype=np.float32), np.float32(np.inf)
 
@@ -200,6 +234,8 @@ def _each(fn, count):
 def distance(solid, reach=np.inf):
     found = _squares(solid, reach)
     out = np.empty(found.shape)
+    if not found.size:
+        return out
 
     def root(part):
         np.sqrt(found[part], out=out[part], dtype=float)
