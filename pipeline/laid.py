@@ -162,6 +162,8 @@ class Sheet:
         self.back = {name: getattr(self, name).T.tocsr() for name in ("step", "places", "across", "mean")}
 
     def crosses(self, x):
+        if x.ndim != 3 or x.shape[0] != len(self.V) or x.shape[2] != 3:
+            raise ValueError("the sheet needs three coordinates per vertex and pose")
         if self.in_c:
             faces = np.empty((len(self.F), *x.shape[1:]))
             self.in_c.crossed(*faces.shape[:2], self.F, np.ascontiguousarray(x), faces)
