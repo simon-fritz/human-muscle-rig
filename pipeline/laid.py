@@ -102,13 +102,14 @@ def _times(much, ways):
 
 
 class Sheet:
-    def __init__(self, parts):
+    def __init__(self, parts, edge_stiffness=1.0):
         self.in_c = _in_c()
         self.V, self.F = V, F = meshops.merge(parts)
         n = len(V)
         self.normals = meshops.vertex_normals(V, F)
         part = np.repeat(np.arange(len(parts)), [len(P) for P, _ in parts])
         faces = meshops.face_areas(V, F)
+        self.surface = faces.sum()
         self.area = np.bincount(F.ravel(), np.repeat(faces / 3, 3), n)
         edges = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
         edges, back = np.unique(edges, axis=0, return_inverse=True)
@@ -122,6 +123,7 @@ class Sheet:
             (np.repeat([1.0, -1.0], k), (np.tile(rows, 2), through.T.ravel())), shape=(k, n)
         )
         fan = sparse.csr_matrix((np.ones(3 * len(F)), (F.ravel(), np.repeat(np.arange(len(F)), 3))), shape=(n, len(F)))
+        self.incident = fan
         fan = fan[through[:, 0]]
         size = np.linalg.norm(fan @ np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
         self.fan = sparse.diags(1 / np.maximum(size, 1e-12)) @ fan
@@ -141,6 +143,7 @@ class Sheet:
         self.pairs = np.concatenate([pairs for pairs, *_ in kinds])
         self.length = np.concatenate([length for _, length, *_ in kinds])
         self.cost = np.concatenate([cost for _, _, cost, _ in kinds])
+        self.cost[: len(edges)] *= edge_stiffness
         self.short = np.concatenate([np.full(len(pairs), short) for pairs, *_, short in kinds])
         m = len(self.pairs)
         rows = np.tile(np.arange(m), 2)
@@ -158,7 +161,7 @@ class Sheet:
         self.mean = sparse.diags(1 / np.maximum(np.asarray(graph.sum(axis=1)).ravel(), 1)) @ graph
         self.back = {name: getattr(self, name).T.tocsr() for name in ("step", "places", "across", "mean")}
 
-    def thickness(self, x):
+    def crosses(self, x):
         if self.in_c:
             faces = np.empty((len(self.F), *x.shape[1:]))
             self.in_c.crossed(*faces.shape[:2], self.F, np.ascontiguousarray(x), faces)
@@ -166,6 +169,28 @@ class Sheet:
             a, b, c = (x[self.F[:, k]] for k in range(3))
             (px, py, pz), (qx, qy, qz) = np.moveaxis(b - a, 2, 0), np.moveaxis(c - a, 2, 0)
             faces = np.stack([py * qz - pz * qy, pz * qx - px * qz, px * qy - py * qx], axis=2)
+        return faces
+
+    def rest_volume(self):
+        a, b = self.F.astype(np.int64).ravel(), np.roll(self.F, -1, axis=1).astype(np.int64).ravel()
+        n = len(self.V)
+        if len(np.unique(meshops.components(self.F, n))) != 1:
+            raise ValueError("the sheet must contain one connected surface")
+        if any(meshops.edge_stats(self.F)) or not np.array_equal(np.sort(a * n + b), np.sort(b * n + a)):
+            raise ValueError("the sheet must have a closed surface with consistent winding")
+        rest = self.V[:, None]
+        size = self.volume(rest, self.crosses(rest))[0][0]
+        if size <= 0:
+            raise ValueError("the resting sheet must enclose positive volume")
+        return size
+
+    def volume(self, x, faces):
+        gradient = (self.incident @ faces.reshape(len(faces), -1)).reshape(x.shape) / 6
+        size = np.einsum("npi,npi->p", x - x[0], gradient) / 3
+        return size, gradient
+
+    def thickness(self, x, faces=None):
+        faces = self.crosses(x) if faces is None else faces
         out = (self.fan @ faces.reshape(len(faces), -1)).reshape(-1, *x.shape[1:])
         way = (self.across @ x.reshape(len(x), -1)).reshape(out.shape)
         return np.einsum("npk,npk->np", way, out), out
@@ -182,10 +207,15 @@ class Sheet:
 class Fit:
     def __init__(
         self, sheet, beneath, matrices, W, joints, held, beside=None, over=None, trunk=0.0, given=None,
-        *, contact, volume, fair, stands=np.inf, settled=0.0, stay=0.0,
+        *, contact, volume, fair, stands=np.inf, settled=0.0, stay=0.0, enclosed=0.0, beside_stiffness=TOGETHER,
     ):  # fmt: skip
         self.sheet, self.moves, self.beside = sheet, ~held, beside
+        if beside:
+            self.rate = beside_stiffness / OUT**2 * sheet.area[beside[0]][:, None]
         self.volume, self.fair, self.stay = volume, fair, stay
+        self.enclosed = enclosed
+        if enclosed:
+            self.size = sheet.rest_volume()
         self.start = W[:, joints] / W[:, joints].sum(axis=1, keepdims=True)
         self.given = self.start if given is None else given[:, joints] / given[:, joints].sum(axis=1, keepdims=True)
         n, self.poses, k = len(sheet.V), len(matrices), len(joints)
@@ -225,9 +255,13 @@ class Fit:
             own, theirs, length = self.beside
             way = x[own] - theirs[:, part]
             now = np.sqrt((way * way).sum(axis=2) + 1e-12)
-            rate = TOGETHER / OUT**2 * sheet.area[own][:, None]
-            slope[own] += (2 * rate * (now - length[:, None]) / now)[..., None] * way
-        thick, out = sheet.thickness(x)
+            slope[own] += (2 * self.rate * (now - length[:, None]) / now)[..., None] * way
+        faces = sheet.crosses(x)
+        thick, out = sheet.thickness(x, faces)
+        if self.enclosed:
+            size, gradient = sheet.volume(x, faces)
+            rate = 2 * self.enclosed * sheet.surface / self.size * (size / self.size - 1)
+            slope += gradient * rate[None, :, None]
         change = thick - sheet.thick
         rate = sheet.stiff * np.where(change < 0, *self.volume)
         return slope + at(sheet.back["across"], _times(2 * rate * change, out))
@@ -328,7 +362,7 @@ def turned(V, W, lies, there, ends, by):
 
 
 def weights(skeleton, spec, parts, W, under, bones, matrices, beside=(), over=(), follows=()):
-    sheet = Sheet(parts)
+    sheet = Sheet(parts, spec.get("edge_stiffness", 1.0))
     index = lambda names: [skeleton.index(skeleton.joints(name)[0]) for name in names]  # noqa: E731
     joints = index(spec["joints"])
     if "stay" not in spec:
@@ -357,7 +391,8 @@ def weights(skeleton, spec, parts, W, under, bones, matrices, beside=(), over=()
     upon = Beneath(over, matrices, lo, hi, spec["closed"], spec.get("trunk", False)) if over else None
     given = W
     costs = {"contact": CONTACT, "volume": VOLUME, "fair": FAIR}
-    costs |= {name: spec[name] for name in (*costs, "stands", "settled", "stay") if name in spec}
+    optional = "stands", "settled", "stay", "enclosed", "beside_stiffness"
+    costs |= {name: spec[name] for name in (*costs, *optional) if name in spec}
     near = None
     if beside:
         P, by = np.concatenate([V for V, *_ in beside]), np.concatenate([own for *_, own in beside])
