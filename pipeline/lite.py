@@ -532,14 +532,16 @@ def _bone_parts(body, V, N):
 
 def _strung(full):
     out, joints = {}, len(full.skeleton.names)
-    own = {*strung.muscles(full.skeleton.config["binding"]), *full.plain}
+    muscles = {*strung.muscles(full.skeleton.config["binding"]), *full.plain}
     for instance in full.instances:
-        if instance.side == "r" and instance.structure.id in own:
+        if instance.side == "r" and instance.structure.id in muscles:
             layer = full.layers[instance.structure.layer]
             mine = np.flatnonzero(layer.cell == instance.cell)
-            W = np.zeros((len(mine), joints))
-            np.add.at(W, (np.arange(len(mine))[:, None], layer.joints[mine]), layer.weights[mine])
-            out[instance.structure.id] = layer.V[mine].astype(np.float64), W
+            own = layer.V[mine], layer.joints[mine], layer.weights[mine]
+            points, by, share = full.not_ridden.get(instance.structure.id, own)
+            W = np.zeros((len(points), joints))
+            np.add.at(W, (np.arange(len(points))[:, None], by), share)
+            out[instance.structure.id] = points.astype(np.float64), W
     return out
 
 

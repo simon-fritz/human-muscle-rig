@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from scipy import sparse
+from scipy.optimize import nnls
 from scipy.spatial import cKDTree
 
 from . import meshops, native, parallel, strung, voxel
@@ -25,6 +26,14 @@ MOVES = 0.85
 STEPS = (300, (6, 4), 150)
 ROUNDS = 5
 PACE = (0.02, 0.012)
+EDGE_COLUMN = 0.005
+LEVELS_FROM, LEVELS_AT_MOST = 0.01, 0.03
+FULLY_DRAWN_UP, FAR_AWAY = 30, 0.05
+SHOWN_BESIDE, OFF_RIBS, OFF_COVER, COVER_THICK = 0.006, 0.002, 0.0015, 0.012
+FOLLOWS_THE_LIFT, ALIKE_ALONG_THE_EDGE = 2.0, 60.0
+PULL, PRESS = 300.0, 6.0
+MIDDLE = np.full((1, 3), 1 / 3)
+SPREAD = np.concatenate([MIDDLE, *(np.eye(3) * (a - b) + b for a, b in ((2 / 3, 1 / 6), (0.1, 0.45)))])
 
 
 class Beneath:
@@ -102,7 +111,7 @@ def _times(much, ways):
 
 
 class Sheet:
-    def __init__(self, parts, edge_stiffness=1.0):
+    def __init__(self, parts, touches=MIDDLE, *, edge_stiffness=1.0):
         self.in_c = _in_c()
         self.V, self.F = V, F = meshops.merge(parts)
         n = len(V)
@@ -149,13 +158,12 @@ class Sheet:
         rows = np.tile(np.arange(m), 2)
         self.step = sparse.csr_matrix((np.repeat([1.0, -1.0], m), (rows, self.pairs.T.ravel())), shape=(m, n))
         rows, corners = np.repeat(np.arange(len(F)), 3), F.ravel()
-        middles = sparse.csr_matrix((np.full(3 * len(F), 1 / 3), (rows, corners)), shape=(len(F), n))
-        self.places = sparse.vstack([sparse.identity(n), middles]).tocsr()
-        self.shares = np.r_[self.area, faces] / 2
+        within = [sparse.csr_matrix((np.tile(at, len(F)), (rows, corners)), shape=(len(F), n)) for at in touches]
+        self.places = sparse.vstack([sparse.identity(n), *within]).tocsr()
+        self.shares = np.concatenate([self.area, *[faces / len(touches)] * len(touches)]) / 2
         facing = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
-        self.facing = np.concatenate(
-            [self.normals, facing / np.maximum(np.linalg.norm(facing, axis=1), 1e-12)[:, None]]
-        )
+        facing = facing / np.maximum(np.linalg.norm(facing, axis=1), 1e-12)[:, None]
+        self.facing = np.concatenate([self.normals, *[facing] * len(touches)])
         i, j = np.concatenate([edges, beside]).T
         graph = sparse.coo_matrix((np.ones(2 * len(i)), (np.r_[i, j], np.r_[j, i])), shape=(n, n)).tocsr()
         self.mean = sparse.diags(1 / np.maximum(np.asarray(graph.sum(axis=1)).ravel(), 1)) @ graph
@@ -363,8 +371,107 @@ def turned(V, W, lies, there, ends, by):
     return np.where(there[:, None], W, begin)
 
 
+def below_upper_edge(V):
+    x, y = V[:, 0], V[:, 1]
+    columns = np.arange(x.min(), x.max() + EDGE_COLUMN, EDGE_COLUMN)
+    top = np.array([y[np.abs(x - at) <= EDGE_COLUMN].max(initial=-np.inf) for at in columns])
+    there = np.isfinite(top)
+    return np.interp(x, columns[there], top[there]) - y
+
+
+def _eased(share):
+    share = np.clip(share, 0, 1)
+    return share * share * (3 - 2 * share)
+
+
+def _between(points, ribs, cover):
+    def depths(P):
+        tree = cKDTree(P[:, :2])
+        return [P[near, 2] for near in tree.query_ball_point(points[:, :2], SHOWN_BESIDE)]
+
+    out = points.copy()
+    for k, (rib, own) in enumerate(zip(depths(ribs), depths(cover), strict=True)):
+        behind_ribs = rib.min() - OFF_RIBS if len(rib) else np.inf
+        beneath_cover = own[own < own.min() + COVER_THICK].max() + OFF_COVER if len(own) else -np.inf
+        if beneath_cover > behind_ribs:
+            out[k, 2] = (beneath_cover + behind_ribs) / 2
+        else:
+            out[k, 2] = np.clip(points[k, 2], beneath_cover, behind_ribs)
+    return out
+
+
+def edge_drawn_up(V, W, edge, inwards, bone, matrices, lifts, lifted, ribs, cover, higher):
+    at = lambda own, given: np.stack([posed(V[edge], own, M) for M in given], axis=1)  # noqa: E731
+    with_bone = np.tile(np.eye(W.shape[1])[bone], (len(edge), 1))
+    goes = at(W[edge], matrices) + at(with_bone, lifts) - at(W[edge], lifts)
+    away = np.linalg.norm(at(with_bone, matrices) - V[edge][:, None], axis=2)
+    goes[..., 1] += higher * np.clip(away / FAR_AWAY, 0, 1) * (lifted == 0)
+    height, beside = V[edge, 1], np.abs(inwards[edge]) < LEVELS_FROM * 1.2
+    level = np.clip(np.quantile(height[beside], 0.9) - height, 0, LEVELS_AT_MOST)
+    level *= np.clip(inwards[edge] / LEVELS_FROM, 0, 1)
+    goes[..., 1] += level[:, None] * np.clip(lifted / FULLY_DRAWN_UP, 0, 1)
+    for k in np.flatnonzero(lifted):
+        behind = [np.concatenate([posed(P, own, matrices[k]) for P, _, own in some]) for some in (ribs, cover)]
+        goes[:, k] = _between(goes[:, k], *behind)
+    return goes
+
+
+def carried_to(V, goes, matrices, joints, much):
+    point = np.c_[V, np.ones(len(V))]
+    moves = np.einsum("pjab,nb->npaj", matrices[:, joints, :3], point) - V[:, None, :, None]
+    A = (moves * much[:, None, None]).reshape(len(V), -1, len(joints)) * 1000
+    b = ((goes - V[:, None]) * much[:, None]).reshape(len(V), -1) * 1000
+    whole = np.full((1, len(joints)), 1e4)
+
+    def found(near):
+        rows = [] if near is None else [np.eye(len(joints)) * ALIKE_ALONG_THE_EDGE]
+        ends = [] if near is None else [near * ALIKE_ALONG_THE_EDGE]
+        own = [nnls(np.vstack([a, whole, *rows]), np.concatenate([c, [1e4], *ends]))[0] for a, c in zip(A, b)]
+        return np.array(own) / np.sum(own, axis=1, keepdims=True)
+
+    return found(found(None).mean(axis=0))
+
+
+def riding(skeleton, spec, parts, W, under, over, matrices, lifts, lifted):
+    rides, sheet = spec["rides"], Sheet(parts, SPREAD)
+    V, index = sheet.V, lambda names: [skeleton.index(skeleton.joints(name)[0]) for name in names]
+    (bone,), girdle = index([rides["bone"]]), index(rides["joints"])
+    below, inwards = below_upper_edge(V), V[:, 0] - skeleton.positions[bone][0]
+    outer, inner = rides["reaches"]
+    edge = np.flatnonzero((below < rides["edge"]) & (inwards > -outer) & (inwards < inner))
+    ribs = [part for part in under if part[0][:, 2].min() < 0.02]
+    goes = edge_drawn_up(V, W, edge, inwards, bone, matrices, lifts, lifted, ribs, over, rides["higher"])
+    own = np.zeros((len(edge), W.shape[1]))
+    own[:, girdle] = carried_to(V[edge], goes, matrices, girdle, np.where(lifted != 0, FOLLOWS_THE_LIFT, 1.0))
+    away, near = cKDTree(V[edge]).query(V, k=min(12, len(edge)))
+    much = 1 / (away + 0.004) ** 2
+    fade = 1 - np.clip(below / rides["down"], 0, 1)
+    fade = fade**2 * (3 - 2 * fade) * _eased(1 - (-inwards - outer) / 0.035) * _eased(1 - (inwards - inner) / 0.03)
+    begin = (1 - fade[:, None]) * W + fade[:, None] * np.einsum("nk,nkj->nj", much, own[near]) / much.sum(1)[:, None]
+    begin[edge] = own
+    held = (below > rides["down"]) | (inwards < -rides["free"]) | (np.abs(V[:, 0]) < 0.012)
+    begin[held] = W[held]
+    joints = index(spec["joints"])
+    joints += [int(j) for j in np.flatnonzero((W + begin).max(axis=0) > 1e-3) if j not in joints]
+    joints += [j for j in girdle if j not in joints]
+    reach = np.concatenate([goes.reshape(-1, 3), *(posed(V, W, M) for M in matrices)])
+    lo, hi = reach.min(axis=0) - ROOM, reach.max(axis=0) + ROOM
+    beneath, upon = (
+        Beneath(some, matrices, lo, hi, spec["closed"], spec.get("trunk", False)) for some in (under, over)
+    )
+    costs = {"contact": (CONTACT[0] * PRESS, CONTACT[1]), "volume": spec["volume"], "stands": spec["stands"]}
+    costs |= {"fair": rides["fair"], "stay": rides["stay"], "beside_stiffness": PULL}
+    pulled, now = (edge, goes, np.zeros(len(edge))), begin
+    for _ in range(rides["rounds"]):
+        found = np.zeros_like(W)
+        found[:, joints] = Fit(sheet, beneath, matrices, now, joints, held, pulled, upon, 0.0, W, **costs).fitted()
+        found[held] = W[held]
+        now = found
+    return now
+
+
 def weights(skeleton, spec, parts, W, under, bones, matrices, beside=(), over=(), follows=()):
-    sheet = Sheet(parts, spec.get("edge_stiffness", 1.0))
+    sheet = Sheet(parts, edge_stiffness=spec.get("edge_stiffness", 1.0))
     index = lambda names: [skeleton.index(skeleton.joints(name)[0]) for name in names]  # noqa: E731
     joints = index(spec["joints"])
     if "stay" not in spec:
