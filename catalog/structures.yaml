@@ -716,6 +716,7 @@ structures:
     parts:
       - {element: FJ1504, name: right subscapularis}
   - id: biceps_brachii_long
+    continuous: true
     cell: 194
     layer: muscles
     side: paired
@@ -738,6 +739,7 @@ structures:
     parts:
       - {element: FJ1512, name: short head of right biceps brachii}
   - id: coracobrachialis
+    continuous: true
     cell: 198
     layer: muscles
     side: paired
