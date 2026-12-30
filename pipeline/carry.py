@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 
@@ -483,10 +483,12 @@ class Fit:
                     if v not in few and all(np.linalg.norm(P[v] - P[w]) > APART for w in new):
                         new.append(int(v))
                 if new:
-                    found = True
+                    found, near = True, near.copy()
                     for v in new:
                         near.setdefault(v, NEAR)
-                    touch.watched[on] = np.r_[few, new], np.concatenate([points, P[new] / self.size])
+                    watched = np.r_[few, new], np.concatenate([points, P[new] / self.size])
+                    touch = replace(touch, near={**touch.near, on: near}, watched={**touch.watched, on: watched})
+                    self.seen[k] = touch
         self._watch()
         return found
 
@@ -731,6 +733,8 @@ def _arm_turns(original, motion, clip):
         key = f"{joint}.turn"
         shift = source[:, before.column[key]] - target[:, rules.column[key]]
         for n, delta in zip(names, (shift + 180) % 360 - 180):
+            if any(joint in original.skeleton.joints(group) for group in original.poses[n].get("hang", ())):
+                continue
             arm = motion.angles(motion.poses[n]).get(joint, {})
             changed[n][joint] = round(arm.get("rotation", 0.0) + float(delta), 3)
     return changed
