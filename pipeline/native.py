@@ -56,6 +56,14 @@ def compiled(name, function, *takes):
     return found
 
 
+@trace.once
+def projector():
+    terms = np.array([[1e16, 1.0, -1e16]])
+    if np.einsum("ni,ni->n", terms, np.ones_like(terms))[0] != 1.0:
+        return None
+    return compiled("projection", "onto", REALS, REALS, REALS, REALS, WHOLES, WHOLE, WHOLE, REAL, REALS)
+
+
 def cast():
     axes, met = [REALS] * 3, [WHOLES] * 2
     return compiled("rays", "cast", *axes, WHOLES, WHOLE, WHOLE, WHOLE, WHOLE, ctypes.c_int, *met)

@@ -3,13 +3,40 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pytest
 
-from pipeline import gpu, native, pose, rays
+from pipeline import gpu, meshops, native, pose, rays
 from pipeline.checks import body
 
 from .shapes import tiny_model
 from .test_gpu import _scene
 
 needs_compiler = pytest.mark.skipif(native.cast() is None, reason="needs a C compiler")
+
+
+@needs_compiler
+def test_surface_projection_matches_numpy_for_faces_edges_and_collapsed_triangles(monkeypatch):
+    project = native.projector()
+    if project is None:
+        pytest.skip("needs matching dot product order")
+    rng = np.random.default_rng(42)
+    V = rng.normal(size=(90, 3))
+    F = np.arange(90).reshape(-1, 3)
+    F[0] = 0
+    F[1, 1] = F[1, 0]
+    P = np.vstack([V, V[F].mean(1), rng.normal(size=(70, 3))])[::2]
+    N = rng.normal(size=P.shape)[:, ::-1]
+    cases = [(P, V, F, N, k, aside) for k in (1, 2, 28, len(F)) for aside in (0.0, 0.02)]
+    monkeypatch.setattr(native, "projector", lambda: None)
+    expected = [meshops.onto(*case) for case in cases]
+    calls = []
+
+    def checked(*args):
+        calls.append(None)
+        project(*args)
+
+    monkeypatch.setattr(native, "projector", lambda: checked)
+    for case, wanted in zip(cases, expected):
+        np.testing.assert_array_equal(meshops.onto(*case), wanted)
+    assert len(calls) == len(cases)
 
 
 def _alike(expected, got):
