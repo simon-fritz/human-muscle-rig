@@ -266,6 +266,7 @@ def _weights(structures, meshes, skeleton, log):
                 continue
             soft.append((V, F, staged, limb, field_.joined(V), s.paired))
             keys.append((s.id, key))
+    del field_
     unheld = [k for k, (sid, _) in enumerate(keys) if sid in outward]
     evened = dict(zip(keys, skin.smooth_together(soft, bones, skeleton.mirror, WEIGHT_SMOOTHING, unheld=unheld)))
     evened |= apart
@@ -279,7 +280,6 @@ def _weights(structures, meshes, skeleton, log):
     def carried_by(part, V):
         return np.tile(bone_weights[part], (len(V), 1)) if part in bone_weights else evened[part]
 
-    del field_
     asked_of_skeleton = skeleton.names, skeleton.chains
     for name, spec in flat.get("sheets", {}).items():
         parts = [((sid, key), V, F) for sid in spec.get("muscles", [name]) for key, V, F in meshes[sid]]
