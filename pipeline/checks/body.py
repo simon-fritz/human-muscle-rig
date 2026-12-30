@@ -106,9 +106,7 @@ class Faces:
         out = copy.copy(self)
         vertices, F = np.unique(self.F[own], return_inverse=True)
         out.F = np.asfortranarray(F.reshape(-1, 3))
-        out.surface = pose.Skinned(
-            self.skeleton, *(a[vertices] for a in (self.surface.V, self.surface.joints, self.surface.weights))
-        )
+        out.surface = self.surface.subset(self.skeleton, vertices)
         out.normals, out.counted, out.area = self.normals[:, own], self.counted[own], self.area[own]
         ends = np.r_[0, np.cumsum(own)]
         carried = [(j, slice(int(ends[s.start]), int(ends[s.stop]))) for j, s in self.carried]
@@ -522,11 +520,14 @@ class Lying:
         from scipy.spatial import cKDTree
 
         layers = list(m.layers.values())
-        V, N, joints, weights, cell = (
-            np.concatenate([getattr(la, name) for la in layers]) for name in ("V", "N", "joints", "weights", "cell")
-        )
+        V, N, cell = (np.concatenate([getattr(la, name) for la in layers]) for name in ("V", "N", "cell"))
         ends = np.cumsum([0, *(len(la.V) for la in layers)])
         F = np.concatenate([la.F.astype(np.int64) + end for la, end in zip(layers, ends)])
+
+        def moving(points):
+            parts = np.split(points, np.searchsorted(points, ends[1:-1]))
+            picks = [(la, part - start) for la, part, start in zip(layers, parts, ends) if len(part)]
+            return pose.Skinned.of(m.skeleton, picks)
 
         def of(ids, side):
             here = [i.cell for i in m.instances if i.structure.id in ids and i.side in (side, "m")]
@@ -554,9 +555,10 @@ class Lying:
                     faces = faces[~inner[faces].any(axis=1)]
                     P, on = (V[k][None] - m.skeleton.positions[m.skeleton.index("spine_05")] for k in (own, under))
                     shows = faces[_come_through(P, faces, on, below)[1][0] == 0], below
-                moving = [pose.Skinned(m.skeleton, V[k], joints[k], weights[k]) for k in (own, under)]
                 order = native.beside(V[under])
-                self.muscles.append((f"{name}_{side}", *moving, order, np.flatnonzero(inner), away[inner], shows))
+                self.muscles.append(
+                    (f"{name}_{side}", moving(own), moving(under), order, np.flatnonzero(inner), away[inner], shows)
+                )
 
     def raised(self, stack, side):
         sk = self.skeleton
@@ -621,7 +623,7 @@ def check_flecks(m, clips, motion):
         over, under = (cell[f"{part}_{side}"] for part in OVER)
         faces = layer.F[np.isin(of, (over, under))].astype(np.int64)
         points, faces = np.unique(faces, return_inverse=True)
-        skinned = pose.Skinned(m.skeleton, layer.V[points], layer.joints[points], layer.weights[points])
+        skinned = pose.Skinned.of(m.skeleton, [(layer, points)])
         faces = faces.reshape(-1, 3)
         parts[side] = skinned, faces, layer.cell[points][faces[:, 0]] == under
 

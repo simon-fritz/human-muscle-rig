@@ -230,12 +230,11 @@ class Feet:
             under, sole = [], []
             for layer in (shown or m).layers.values():
                 for picks, own in ((under, heel.skin(sk, layer)), (sole, anchors.bound_to(layer, foot))):
-                    picks.append((layer.V[own].astype(np.float64), layer.joints[own], layer.weights[own]))
+                    picks.append((layer, own))
             self.sides[side] = {
                 "heel": heel, "ball": ball, "shin": sk.index(f"shin{side}"), "foot": foot[0],
                 "across": limbs.across(sk, heel, ball),
-                **{name: pose.Skinned(sk, *(np.concatenate(part) for part in zip(*picks)))
-                   for name, picks in (("under", under), ("sole", sole))},
+                "under": pose.Skinned.of(sk, under), "sole": pose.Skinned.of(sk, sole),
             }  # fmt: skip
             V, joints, weights = (getattr(self.sides[side]["sole"], name) for name in ("V", "joints", "weights"))
             reach = np.full(len(sk.names), -np.inf)
@@ -244,10 +243,7 @@ class Feet:
                 np.maximum.at(reach, joints[own, k], np.linalg.norm(V[own] - sk.positions[joints[own, k]], axis=1))
             self.sides[side]["reach"] = reach
         self.named, self.mass = named, masses.segments(sk)
-        layers = list((shown or m).layers.values())
-        self.surface = [np.concatenate([la.V for la in layers]).astype(np.float64),
-                        np.concatenate([la.joints for la in layers]),
-                        np.concatenate([la.weights for la in layers]).astype(np.float64)]  # fmt: skip
+        self.layers = list((shown or m).layers.values())
         self.resting = {}
 
     def bears(self, q, root, entries, sides):
@@ -255,14 +251,17 @@ class Feet:
         others = tuple(sorted(name for name in entries if name not in flat))
         if not others or not balance.on_floor(entries):
             return True
-        V, J, W = self.surface
         key = (others, tuple(sides))
         if key not in self.resting:
             places = [j for name in others for j in self.named[name].region]
             feet = [self.sk.index(part + side) for side in sides for part in ("foot", "toes")]
-            on = (W * np.isin(J, places)).sum(axis=1) > 0.5
-            own = on & ((W * np.isin(J, feet)).sum(axis=1) <= 0.5)
-            self.resting[key] = pose.Skinned(self.sk, V[own], J[own], W[own])
+            picks = []
+            for layer in self.layers:
+                W, J = layer.weights.astype(np.float64), layer.joints
+                on = (W * np.isin(J, places)).sum(axis=1) > 0.5
+                own = on & ((W * np.isin(J, feet)).sum(axis=1) <= 0.5)
+                picks.append((layer, own))
+            self.resting[key] = pose.Skinned.of(self.sk, picks)
         resting, world = self.resting[key], pose.world_matrices(self.sk, q, root)
         matrices = pose.skin_matrices(self.sk, world)
         P = resting.skinned(np.flatnonzero(resting.along(matrices, UP) < 2 * TOUCH), matrices)
