@@ -27,7 +27,7 @@ VIEWER = (
     "pnpm-lock.yaml",
 )
 ENGINE = (
-    *(f"viewer/src/engine/{name}.ts" for name in ("model", "meta", "occluded", "palette")),
+    *(f"viewer/src/engine/{name}.ts" for name in ("model", "forms", "meta", "occluded", "palette")),
     "viewer/package.json",
     "pnpm-lock.yaml",
 )
