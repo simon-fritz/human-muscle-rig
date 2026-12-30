@@ -114,19 +114,15 @@ def _metadata():
     return json.load(open(DIST / f"{NAME}.json", encoding="utf-8"))
 
 
-def _reference(variant="full"):
-    return json.load(open(fixtures.reference_path(variant)))
+def _reference():
+    return json.load(open(fixtures.reference_path("full")))
 
 
-def _variant(meta, variant):
-    return meta if variant == "full" else meta["variants"][variant]
-
-
-def expected_cells(meta, variant):
+def expected_cells(meta):
     own = {layer["id"] for layer in meta["layers"]}
     there = [s for s in meta["structures"] if s["layer"] in own and s.get("part", s["layer"]) in own]
-    shown = {s["cell"] for s in there if variant in s.get("variants", ["full"])}
-    return shown | {p["cell"] for p in meta.get("patches", ()) if variant in p["variants"]}
+    shown = {s["cell"] for s in there if "full" in s.get("variants", ["full"])}
+    return shown | {p["cell"] for p in meta.get("patches", ()) if "full" in p["variants"]}
 
 
 def setup_paths(kind):
@@ -138,8 +134,8 @@ def with_full(kind):
     return [*(DIST / meta[key]["files"][kind] for key in BESIDE if key in meta), *setup_paths(kind).values()]
 
 
-def check_gltf_validator(variant="full"):
-    paths = [DIST / FILES[variant]["glb"], *(with_full("glb") if variant == "full" else ())]
+def check_gltf_validator():
+    paths = [DIST / FILES["full"]["glb"], *with_full("glb")]
     run = subprocess.run(["node", str(VALIDATOR), *map(str, paths)], cwd=ROOT, capture_output=True, text=True)
     lines = [line for line in run.stdout.splitlines() if not line.startswith("  ")]
     first = lines[0] if lines else run.stderr.strip()
@@ -150,24 +146,22 @@ def check_gltf_validator(variant="full"):
                 bad.append(path.relative_to(DIST).as_posix())
         if not bad:
             bad = [paths[0].relative_to(DIST).as_posix()]
-    more = f"; {len(paths) - 1} files with it" if variant == "full" else ""
-    return not bad, f"{first}{more}" + (f"; failed: {', '.join(bad)}" if bad else "")
+    return not bad, f"{first}; {len(paths) - 1} files with it" + (f"; failed: {', '.join(bad)}" if bad else "")
 
 
 def _cell_ranges(meta):
     return {layer["id"]: [layer["cells"], *layer.get("moreCells", ())] for layer in meta["layers"]}
 
 
-def check_glb_structure(variant="full"):
+def check_glb_structure():
     meta = _metadata()
-    spec = _variant(meta, variant)
-    gltf, accessor = read_glb(DIST / FILES[variant]["glb"])
+    gltf, accessor = read_glb(DIST / FILES["full"]["glb"])
     problems = []
     layers, primitives = zip(*glb_parts(gltf))
-    if list(layers) != [layer["id"] for layer in spec["layers"]]:
+    if list(layers) != [layer["id"] for layer in meta["layers"]]:
         problems.append(f"primitive layers {layers} differ from the metadata")
     named = {mesh["name"]: mesh["extras"]["targetNames"] for mesh in gltf["meshes"] if "weights" in mesh}
-    if named != {layer["id"]: layer["shapes"] for layer in spec["layers"] if "shapes" in layer}:
+    if named != {layer["id"]: layer["shapes"] for layer in meta["layers"] if "shapes" in layer}:
         problems.append("the morph targets are not the shapes that the metadata names")
     seen_cells, triangles = set(), 0
     ranges = _cell_ranges(meta)
@@ -197,9 +191,9 @@ def check_glb_structure(variant="full"):
             problems.append(f"{layer}: shade coordinate leaves the palette rows")
         seen_cells |= set(cells.tolist())
     sided = {bool(material.get("doubleSided", False)) for material in gltf["materials"]}
-    if sided != {spec.get("doubleSided", False)}:
-        problems.append(f"materials double-sided {sorted(sided)}, the metadata says {spec.get('doubleSided', False)}")
-    expected = expected_cells(meta, variant)
+    if sided != {False}:
+        problems.append("materials are double-sided")
+    expected = expected_cells(meta)
     if seen_cells != expected:
         problems.append(
             f"cells in mesh but not metadata {sorted(seen_cells - expected)}, missing {sorted(expected - seen_cells)}"
@@ -236,11 +230,9 @@ def check_budgets(variant="full"):
     return not over, "; ".join(over) or ", ".join(f"{k} {values[k]:.4g}/{budget[k]}" for k in budget)
 
 
-def check_usd_checker(variant="full"):
+def check_usd_checker():
     tool = shutil.which("usdchecker")
-    figures = [DIST / path for key, path in FILES[variant].items() if key.startswith("usdz")]
-    more = with_full("usdz") if variant == "full" else []
-    paths = [*figures, *more]
+    paths = [DIST / FILES["full"]["usdz"], *with_full("usdz")]
     if not tool:
         from pxr import Usd, UsdValidation
 
@@ -260,8 +252,7 @@ def check_usd_checker(variant="full"):
         p.relative_to(DIST).as_posix() for p, r in zip(paths, results) if r.returncode != 0 or "Success" not in r.stdout
     ]
     last = ((results[0].stdout + results[0].stderr).strip().splitlines() or ["no output"])[-1]
-    listed = f" {len(more)} files with it" if variant == "full" else ""
-    return not bad, f"{last}{listed}" + (f"; failed: {', '.join(bad)}" if bad else "")
+    return not bad, f"{last} {len(paths) - 1} files with it" + (f"; failed: {', '.join(bad)}" if bad else "")
 
 
 def _corners(gltf, accessor, node, at):
@@ -328,20 +319,19 @@ def _blended(skeleton, skinning, points, time):
     query.ComputeDeformedPoints(*found, rows, offsets, points)
 
 
-def check_usd_skinning(variant="full"):
+def check_usd_skinning():
     from pxr import Usd, UsdGeom, UsdSkel, Vt
 
-    meta, ref = _metadata(), _reference(variant)
-    spec = _variant(meta, variant)
-    stage = Usd.Stage.Open(str(DIST / FILES[variant]["usdz"]))
+    meta, ref = _metadata(), _reference()
+    stage = Usd.Stage.Open(str(DIST / FILES["full"]["usdz"]))
     paths = [j["path"] for j in meta["joints"]]
     skel_prim = stage.GetPrimAtPath("/Figure/Rig/Skel")
     if list(UsdSkel.Skeleton(skel_prim).GetJointsAttr().Get()) != paths:
         return False, "USD joints differ from the metadata"
-    layer_prim = {layer["id"]: layer["usdPrim"] for layer in spec["layers"]}
+    layer_prim = {layer["id"]: layer["usdPrim"] for layer in meta["layers"]}
     meshes = [UsdGeom.Mesh(stage.GetPrimAtPath(prim)) for prim in layer_prim.values()]
-    if not all(meshes) or {mesh.GetDoubleSidedAttr().Get() for mesh in meshes} != {spec.get("doubleSided", False)}:
-        return False, f"meshes {sorted(layer_prim.values())} missing or not double-sided as the metadata says"
+    if not all(meshes) or any(mesh.GetDoubleSidedAttr().Get() for mesh in meshes):
+        return False, f"meshes {sorted(layer_prim.values())} missing or double-sided"
     usd_cache = UsdSkel.Cache()
     root = UsdSkel.Root(stage.GetPrimAtPath("/Figure/Rig"))
     usd_cache.Populate(root, Usd.PrimDefaultPredicate)
@@ -367,102 +357,6 @@ def check_usd_skinning(variant="full"):
         got = np.array(points)[sample["indices"]]
         worst = max(worst, float(np.linalg.norm(got - np.array(sample["positions"]), axis=1).max()))
     return worst <= ref["tolerance"], f"max deviation {worst * 1000:.4f} mm over {len(ref['vertexSamples'])} samples"
-
-
-TIMELINE_PRIM = "/Figure/Rig/Skel/Clips"
-BINDS_TIMELINE = ("/Figure/Rig/Skel", "skel:animationSource")
-
-
-def _equal(a, b):
-    if hasattr(a, "resolvedPath"):
-        return hasattr(b, "resolvedPath") and a.path == b.path
-    try:
-        return bool(np.array_equal(np.asarray(a), np.asarray(b)))
-    except (TypeError, ValueError):
-        return a == b
-
-
-def usd_differences(with_timeline, without):
-    import zipfile
-
-    from pxr import Usd, UsdGeom, UsdSkel
-
-    a, b = Usd.Stage.Open(str(with_timeline)), Usd.Stage.Open(str(without))
-    found, kept = {str(p.GetPath()): p for p in a.TraverseAll()}, {str(p.GetPath()): p for p in b.TraverseAll()}
-    problems, attributes = [], 0
-    if [p for p in a.TraverseAll() if p.IsA(UsdSkel.Animation)] != [found.get(TIMELINE_PRIM)]:
-        problems.append(f"the file with the timeline has no animation prim {TIMELINE_PRIM}, or more than one")
-    if any(p.IsA(UsdSkel.Animation) for p in b.TraverseAll()):
-        problems.append("the file without the timeline holds an animation")
-    only_first, only_second = sorted(set(found) - set(kept)), sorted(set(kept) - set(found))
-    if only_first != [TIMELINE_PRIM] or only_second:
-        problems.append(f"prims differ: only in the first {only_first}, only in the second {only_second}")
-    for path in sorted(set(found) & set(kept)):
-        x, y = found[path], kept[path]
-        if x.GetTypeName() != y.GetTypeName() or Usd.ModelAPI(x).GetKind() != Usd.ModelAPI(y).GetKind():
-            problems.append(f"{path}: type or kind")
-        if path != BINDS_TIMELINE[0] and x.GetAppliedSchemas() != y.GetAppliedSchemas():
-            problems.append(f"{path}: applied schemas")
-        names = [x.GetAuthoredAttributes(), y.GetAuthoredAttributes()]
-        if [t.GetName() for t in names[0]] != [t.GetName() for t in names[1]]:
-            problems.append(f"{path}: attributes")
-            continue
-        for u, v in zip(*names):
-            attributes += 1
-            if not _equal(u.Get(), v.Get()) or u.GetNumTimeSamples() != v.GetNumTimeSamples():
-                problems.append(f"{path}.{u.GetName()}: value")
-        targets = [{r.GetName(): r.GetTargets() for r in p.GetAuthoredRelationships()} for p in (x, y)]
-        if path == BINDS_TIMELINE[0]:
-            targets[0].pop(BINDS_TIMELINE[1], None)
-        if targets[0] != targets[1]:
-            problems.append(f"{path}: relationships")
-    for what, get in (
-        ("custom layer data", lambda s: s.GetRootLayer().customLayerData),
-        ("comment", lambda s: s.GetRootLayer().comment),
-        ("up axis", UsdGeom.GetStageUpAxis),
-        ("metres per unit", UsdGeom.GetStageMetersPerUnit),
-        ("time codes per second", lambda s: s.GetTimeCodesPerSecond()),
-        ("frames per second", lambda s: s.GetFramesPerSecond()),
-        ("start time", lambda s: s.GetStartTimeCode()),
-        ("default prim", lambda s: s.GetDefaultPrim().GetPath()),
-    ):
-        if get(a) != get(b):
-            problems.append(f"the layers' {what}")
-    with zipfile.ZipFile(with_timeline) as first, zipfile.ZipFile(without) as second:
-        others = [n for n in first.namelist() if not n.endswith((".usdc", ".usda", ".usd"))]
-        if others != [n for n in second.namelist() if not n.endswith((".usdc", ".usda", ".usd"))]:
-            problems.append("the package holds other files")
-        problems += [f"{n}: bytes" for n in others if n in second.namelist() and first.read(n) != second.read(n)]
-    return problems, len(found) - 1, attributes
-
-
-def check_usd_without_timeline():
-    from pxr import Usd, UsdGeom, UsdSkel
-
-    meta = _metadata()
-    lite = _variant(meta, "lite")
-    files = lite["files"]
-    full, bare = DIST / files["usdz"], DIST / files["usdzNoClips"]
-    problems, prims, attributes = usd_differences(full, bare)
-    skinned = []
-    for path, time in ((full, 0), (bare, 0)):
-        stage = Usd.Stage.Open(str(path))
-        cache = UsdSkel.Cache()
-        cache.Populate(UsdSkel.Root(stage.GetPrimAtPath("/Figure/Rig")), Usd.PrimDefaultPredicate)
-        query = cache.GetSkelQuery(UsdSkel.Skeleton(stage.GetPrimAtPath("/Figure/Rig/Skel")))
-        transforms = query.ComputeSkinningTransforms(time)
-        points = []
-        for layer in lite["layers"]:
-            prim = stage.GetPrimAtPath(layer["usdPrim"])
-            moved = UsdGeom.Mesh(prim).GetPointsAttr().Get()
-            cache.GetSkinningQuery(prim).ComputeSkinnedPoints(transforms, moved, time)
-            points.append(np.array(moved))
-        skinned.append(np.concatenate(points))
-    worst = float(np.abs(skinned[0] - skinned[1]).max())
-    if worst > 1e-6:
-        problems.append(f"skinned at rest the files differ by {worst} m")
-    detail = f"{prims} prims and {attributes} attributes equal, skinned at rest within {worst:.1e} m"
-    return not problems, "; ".join(problems[:6]) or detail
 
 
 def _layers(meta, key):
@@ -571,8 +465,8 @@ def check_smooth_head():
     return True, f"{len(F)} triangles, closed; takes the place of the face"
 
 
-def check_blender_import(variant="full"):
-    ref, path = _reference(variant), DIST / FILES[variant]["glb"]
+def check_blender_import():
+    ref, path = _reference(), DIST / FILES["full"]["glb"]
     gltf, accessor = read_glb(path)
     first, offsets, totals = gltf["meshes"][0]["name"], {}, {}
     for part, primitive in glb_parts(gltf):
