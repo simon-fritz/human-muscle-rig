@@ -15,8 +15,7 @@ def floor_offset(skeleton, layers, local_q, lift=0.0, step=FLOOR_STEP):
 
 @functools.lru_cache(maxsize=4)
 def _sampled(skeleton, layers, step):
-    parts = ([getattr(la, a)[::step] for la in layers.it.values()] for a in ("V", "joints", "weights"))
-    return pose.Skinned(skeleton.it, *map(np.concatenate, parts))
+    return pose.Skinned.of(skeleton.it, [(la, slice(None, None, step)) for la in layers.it.values()])
 
 
 MET = 1e-6
