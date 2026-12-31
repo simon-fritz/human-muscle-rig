@@ -3,7 +3,7 @@ import pytest
 from scipy.sparse import coo_matrix, diags, identity
 from scipy.sparse.csgraph import connected_components
 
-from pipeline import meshops
+from pipeline import closed, meshops
 from tests.shapes import box, sphere
 
 
@@ -14,6 +14,25 @@ def test_an_obj_file_of_triangles_is_read_and_one_with_other_faces_refused():
     for other in (b"f 1//1 2//2 3//3 1//1\n", b"f 1 2 3 1 2 3\n", b"f -3//1 -2//1 -1//1\n", b"f 1//1 2//2\n"):
         with pytest.raises(ValueError, match="triangle"):
             meshops.load_obj(points + other)
+
+
+def test_two_bodies_pinched_together_along_an_edge_are_parted():
+    V, F = meshops.weld(*meshops.merge([box((0, 0, 0), (1, 1, 1)), box((1, 1, 0), (2, 2, 1))]))
+    assert meshops.edge_stats(F) == (0, 1)
+    W, G = closed.unpinned(V, F)
+    assert meshops.edge_stats(G) == (0, 0)
+    assert meshops.volume(W, G) == pytest.approx(2, abs=0.001)
+
+
+def test_a_loose_face_on_a_closed_mesh_goes_and_the_mesh_stays_as_it_was():
+    V, F = sphere(radius=0.1)
+    a, b, c = F[0]
+    d = next(p for face in F[1:] if {a, b} <= set(face) for p in face if p not in (a, b))
+    W, G = closed.unpinned(V, np.concatenate([F, [[a, c, d]]]))
+    assert np.array_equal(W, V) and np.array_equal(G, F)
+    around_a_hole, flap = F[1:], [*F[1][:2], len(V)]
+    G = closed.unpinned(np.concatenate([V, [[0, 0.2, 0]]]), np.concatenate([around_a_hole, [flap]]))[1]
+    assert np.array_equal(G, around_a_hole)
 
 
 def test_weld_merges_duplicate_vertices():
@@ -169,14 +188,23 @@ def test_the_rim_of_an_open_mesh_is_its_edges_with_a_face_on_one_side():
     there = set(map(tuple, edges.tolist()))
     expected = [edge for edge in edges.tolist() if tuple(edge[::-1]) not in there]
     assert meshops.rim(F, len(V)).tolist() == expected and len(expected) > 10
-    _, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    unique, which, count = np.unique(np.sort(edges, axis=1), axis=0, return_inverse=True, return_counts=True)
     for faces in (F, F.astype(np.uint32)):
         assert meshops.edge_stats(faces) == ((count == 1).sum(), (count > 2).sum()) != (0, 0)
+        assert meshops.edge_counts(faces)[0] == len(unique)
+        found, its = meshops.edges_of(faces)
+        assert np.array_equal(found, unique) and np.array_equal(its, which.reshape(-1, 3))
+        assert found.dtype == faces.dtype
 
 
 def test_orient_outward_flips_inverted_component():
     V, F = box((0, 0, 0), (1, 2, 3))
     assert np.isclose(meshops.volume(V, meshops.orient_outward(V, F[:, [0, 2, 1]])), 6.0)
+
+
+def test_a_mesh_in_one_part_has_no_debris():
+    V, F = sphere(radius=0.1)
+    assert all(np.array_equal(kept, given) for kept, given in zip(meshops.drop_debris(V, F, 0.5), (V, F)))
 
 
 def test_drop_debris_removes_tiny_component():

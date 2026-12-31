@@ -30,7 +30,7 @@
   <a href="https://svelte.dev"><img alt="Svelte" src="https://img.shields.io/badge/Svelte-c75a2a"></a>
 </p>
 
-328 structures (muscles, bones, tendons and fasciae, eyes) on a skeleton of 118 joints. Bend a joint and they follow; pick a muscle and it lights up. You pose the figure by setting joint angles, and an app makes its movements the same way. Exercises and routines belong to the app that uses the model. The last release, 1.2.0, has all of this.
+328 structures (muscles, bones, tendons and fasciae, eyes) on a skeleton of 120 joints. Bend a joint and they follow; pick a muscle and it lights up. You pose the figure by setting joint angles, and an app makes its movements the same way. Exercises and routines belong to the app that uses the model. The last release, 1.2.0, has all of this on 118 joints.
 
 ## Try it
 
@@ -197,4 +197,4 @@ The files carry the same text in their metadata. An app that ships the metadata 
 - **BodyParts3D**, releases 4.0 and 3.0, Database Center for Life Science (DBCLS), distributed by the NBDC Life Science Database Archive. [doi:10.18908/lsdba.nbdc00837-000](https://doi.org/10.18908/lsdba.nbdc00837-000). The only third-party geometry in the model. The build uses exactly four files, pinned by checksum. Of release 4.0: the polygon meshes `isa_BP3D_4.0_obj_99.zip` ([doi:10.18908/lsdba.nbdc00837-007](https://doi.org/10.18908/lsdba.nbdc00837-007)) and the table `isa_element_parts.txt`. Of [release 3.0](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20110915/README_e.html), for six muscles of the trunk that 4.0 lacks: `BodyParts3D_3.0_obj_99.zip` and `parts_list_e.txt`. The checksums are in [docs/sources.md](docs/sources.md).
 - Mitsuhashi N, Fujieda K, Tamura T, Kawamoto S, Takagi T, Okubo K. *BodyParts3D: 3D structure database for anatomical concepts.* Nucleic Acids Research 37 (Database issue): D782–D785, 2009. [doi:10.1093/nar/gkn613](https://doi.org/10.1093/nar/gkn613)
 - FIPAT. *Terminologia Anatomica.* 2nd ed. FIPAT.library.dal.ca. Federative International Programme for Anatomical Terminology, 2019. The Latin names of the structures.
-- Built with [Blender](https://www.blender.org) (`bpy`), [OpenUSD](https://openusd.org) (`usd-core`), NumPy and SciPy for the pipeline; [three.js](https://threejs.org), [Svelte](https://svelte.dev) and [Vite](https://vite.dev) for the viewer; [glTF-Validator](https://github.com/KhronosGroup/glTF-Validator) and [glTF-Transform](https://gltf-transform.dev) for checks and compression.
+- Built with [Blender](https://www.blender.org) (`bpy`), [OpenUSD](https://openusd.org) (`usd-core`), NumPy and scikit-image for the pipeline; [three.js](https://threejs.org), [Svelte](https://svelte.dev) and [Vite](https://vite.dev) for the viewer; [glTF-Validator](https://github.com/KhronosGroup/glTF-Validator) and [glTF-Transform](https://gltf-transform.dev) for checks and compression.

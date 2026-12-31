@@ -5,7 +5,7 @@ from scipy.sparse import coo_matrix, identity, random
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import ConvexHull
 
-from pipeline import parallel, solvers
+from pipeline import graph, parallel, solvers
 
 CASES = [(5, 3, False, 8e-3), (400, 3, False, 8e-3), (90, 3, True, 0.0), (250, 2, True, 1e-9), (4, 3, True, 0.0)]
 
@@ -92,6 +92,34 @@ def test_the_fits_in_three_dimensions_are_those_of_lapack(seed):
     assert np.linalg.det(found) == pytest.approx(1, abs=1e-12)
 
 
+def test_the_ways_of_symmetric_matrices_are_those_of_numpy_the_least_first():
+    some = np.random.default_rng(9).normal(size=(500, 3, 3))
+    matrices = some @ some.transpose(0, 2, 1)
+    values, ways = solvers.symmetric_ways(matrices)
+    expected, found = np.linalg.eigh(matrices)
+    assert np.allclose(values, expected, rtol=0, atol=1e-12) and (np.diff(values, axis=1) >= 0).all()
+    assert np.allclose(np.abs((ways * found.transpose(0, 2, 1)).sum(axis=2)), 1, rtol=0, atol=1e-9)
+
+
+@pytest.mark.parametrize("many, rows, each", [(300, 300, 9), (200, 40, 60), (50, 120, 1), (1, 1, 1)])
+def test_the_least_of_weighed_rows_and_a_pull_is_that_of_the_whole_matrix(many, rows, each):
+    rng = np.random.default_rng(10)
+    row, column = np.repeat(np.arange(rows), each), rng.integers(0, many, rows * each)
+    value, weight, diagonal = rng.normal(size=rows * each), rng.random(rows), 0.1 + rng.random(many)
+    right = rng.normal(size=(many, 3))
+    whole = np.zeros((rows, many))
+    np.add.at(whole, (row, column), value)
+    expected = np.linalg.solve(np.diag(diagonal) + whole.T @ (weight[:, None] * whole), right)
+    given = graph.Rows.listed(row, column, value, rows, many)
+    assert np.allclose(solvers.normal_solved(given, weight, diagonal, right), expected, rtol=0, atol=1e-9)
+    assert np.allclose(solvers.normal_solved(given, weight, diagonal, right[:, 0]), expected[:, 0], rtol=0, atol=1e-9)
+
+
+def test_a_pull_that_holds_nothing_has_no_least():
+    with pytest.raises(np.linalg.LinAlgError, match="positive definite"):
+        solvers.normal_solved(graph.Rows.listed([0], [0], 1.0, 1, 2), [1.0], [0.0, 0.0], [1.0, 1.0])
+
+
 def test_a_plane_of_points_has_the_normal_of_the_plane():
     rng = np.random.default_rng(6)
     flat = rng.random((40, 2)) @ np.array([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0]])
@@ -117,7 +145,75 @@ def test_a_hull_holds_what_that_of_qhull_holds(cloud):
     assert np.allclose(*off, rtol=0, atol=1e-10)
 
 
+def test_each_column_of_a_grid_is_held_between_the_planes():
+    cloud = np.concatenate([np.random.default_rng(11).normal(size=(40, 3)), [[0.0, 0.0, 3.0], [0.0, 3.0, 0.0]]])
+    planes = np.concatenate([solvers.hull_planes(cloud), [[1.0, 0.0, 0.0, -0.8], [0.0, 0.0, -1.0, -1.5]]])
+    x, y = np.linspace(-2, 2, 41), np.linspace(-2, 2, 33)
+    low, high = solvers.columns_between(planes, x, y, 1e-9)
+    least, most = np.full((41, 33), -np.inf), np.full((41, 33), np.inf)
+    for a, b, c, d in planes:
+        over = a * x[:, None] + b * y[None, :] + d
+        if abs(c) < 1e-9:
+            most[over > 0] = -np.inf
+        elif c > 0:
+            most = np.minimum(most, -over / c)
+        else:
+            least = np.maximum(least, -over / c)
+    assert np.array_equal(low, least) and np.array_equal(high, most) and (low <= high).any() and (low > high).any()
+
+
 @pytest.mark.parametrize("cloud", [np.zeros((5, 3)), np.arange(30.0).reshape(10, 3), np.eye(3)])
 def test_points_that_span_no_volume_have_no_hull(cloud):
     with pytest.raises(ValueError, match="span a volume"):
         solvers.hull_planes(cloud)
+
+
+def test_circles_of_different_radii_have_one_axis_even_with_a_stray_point():
+    t = np.linspace(-np.pi, np.pi, 48, endpoint=False)
+    centre = np.array([0.002, -0.003])
+    ring = np.stack([np.cos(t), np.sin(t)], axis=1)
+    points = np.vstack([centre + r * ring for r in (0.008, 0.012, 0.017)])
+    sections = np.arange(len(points)) // len(t)
+    axis = solvers.circle_axis(points, sections, 3, 0.012, 0.0005)
+    assert np.linalg.norm(axis - centre) < 1e-10
+    points[13] += 0.02
+    axis = solvers.circle_axis(points, sections, 3, 0.012, 0.0005)
+    assert np.linalg.norm(axis - centre) < 1e-5
+
+
+def test_a_straight_line_has_no_axis_of_roll():
+    points = np.stack([np.arange(1, 13), np.zeros(12)], axis=1)
+    with pytest.raises(ValueError, match="could not fit"):
+        solvers.circle_axis(points, [0] * len(points), 1, 0.012, 0.0005)
+    with pytest.raises(ValueError, match="invalid sections"):
+        solvers.circle_axis(points, [1] * len(points), 1, 0.012, 0.0005)
+
+
+@pytest.mark.parametrize("size", [0, 1, 23, 147])
+def test_the_same_sparse_factor_can_solve_many_loads_without_changing_it(size):
+    rng = np.random.default_rng(42)
+    a = rng.normal(size=(size, size))
+    a[rng.uniform(size=a.shape) > 0.05] = 0
+    matrix = a.T @ a + np.eye(size)
+    i, j = np.nonzero(matrix)
+    values = matrix[i, j]
+    rows = graph.Rows.summed(np.tile(i, 2), np.tile(j, 2), np.tile(values / 2, 2), size)
+    factor = solvers.Factored(rows)
+    before = factor.packed.copy()
+    for shape in [(size,), (size, 1), (size, 4), (size, 0)]:
+        load = rng.normal(size=shape)
+        answer = factor.solve(load)
+        assert answer.shape == load.shape
+        np.testing.assert_allclose(matrix @ answer, load, rtol=2e-12, atol=2e-12)
+    assert np.array_equal(before, factor.packed)
+
+
+def test_the_sparse_factor_refuses_an_unrestrained_direction_or_a_wrong_load():
+    rows = graph.Rows.listed([0, 1], [0, 1], [1, 0], 2)
+    with pytest.raises(np.linalg.LinAlgError, match="positive definite"):
+        solvers.Factored(rows)
+    with pytest.raises(ValueError, match="square"):
+        solvers.Factored(rows[:1])
+    factor = solvers.Factored(graph.Rows.listed([0], [0], [2], 1))
+    with pytest.raises(ValueError, match="per row"):
+        factor.solve([1, 3])

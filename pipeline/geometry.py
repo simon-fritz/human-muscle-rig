@@ -3,8 +3,25 @@ import pickle
 
 import numpy as np
 
-from . import bp3d, catalog, ear, eyes, generate, kept, meshops, older, parallel, sheets, voxel
-from .lattice import SKIN, SURFACE_OFFSET, Body, H, bounds, grow_inward, part_mesh, savez
+from . import (
+    bp3d,
+    catalog,
+    closed,
+    ear,
+    evened,
+    eyes,
+    generate,
+    holes,
+    kept,
+    meshops,
+    older,
+    parallel,
+    shaping,
+    sheets,
+    tree,
+    voxel,
+)
+from .lattice import SKIN, SURFACE_OFFSET, Body, H, bounds, grow_inward, part_mesh, savez, source_mesh
 from .paths import BODIES, BODY, BUILD, build_of
 
 SMOOTH = 0.8
@@ -14,6 +31,10 @@ MIN_TRIS = {"muscles": 96, "bones": 40, "connective": 64, "shell": 96}
 MIN_VOXELS = 3
 EYE = ("FJ1368", "right sclera")
 MARGIN = 0.03
+PAD = 6
+SEAM = 0.0025
+BEFORE_SPLITS = 0.95
+HOLE = 0.0075
 
 
 def _body_grid(structures):
@@ -98,14 +119,16 @@ def build_body(structures, log=print):
         sl = g.slices_in(grid)
         cover[number] = s.cover_mm / 1000
         if s.continuous:
-            continuous.append((number, sl, at, d))
+            continuous.append((s.id, number, g, sl, at, d))
         if raw is not None:
             body.raw[s.id] = np.zeros(grid.shape, bool)
             body.raw[s.id][sl] = raw
         body.compete(number, sl, np.unravel_index(at, g.shape), d)
-    for number, sl, at, d in continuous:
-        kept = _restore(body.label[sl], body.dist[sl], cover, number, at, d)
-        log(f"{body.ids[number]}: {kept} cells kept on its course")
+    for name, number, g, sl, at, d in continuous:
+        solid, kept = _restore(body.label[sl], body.dist[sl], cover, number, at, d)
+        if kept:
+            body.solid[name] = g, solid
+        log(f"{name}: {kept} cells kept on its course")
     for s in soft:
         if s.grow_mm:
             _spread(body, s)
@@ -119,17 +142,24 @@ def build_body(structures, log=print):
         if name not in generated:
             continue
         if region not in windows:
-            windows[region] = body.window(*_window(body, *generate.REGIONS[region]))
+            windows[region] = body.window(*shaping.window(body, *generate.REGIONS[region]))
         claimed = getattr(generate, name)(windows[region], generated[name])
         log(f"generated {generated[name].id}: {claimed.sum() * H**3 * 1e6:.0f} cm3")
+    for asked, shape in (("clings", shaping.cling), ("flush", shaping.flush), ("hem", shaping.hemmed)):
+        for s in (s for s in soft if getattr(s, asked)):
+            shape(body, s)
     return body
 
 
 MADE = ("sheet", "eye", "ear")
 
 
+def _goes_on_as_sheet(s):
+    return s.generate == "sheet" and s.parts and not s.own_mesh
+
+
 def _has_own_mesh(s):
-    return s.generate in MADE or (s.own_mesh and s.layer != "bones")
+    return (s.generate in MADE and not _goes_on_as_sheet(s)) or (s.own_mesh and s.layer != "bones")
 
 
 def _made(log):
@@ -181,6 +211,9 @@ def claim_made(body, meshes):
 def _candidates(body, s):
     grid = body.grid
     meshes = [part_mesh(p) for p in s.parts]
+    if s.lies:
+        under = [part_mesh(p) for other in catalog.load() if other.id in s.lies["over"] for p in other.parts]
+        meshes = [shaping.laid(*mesh, under, s.lies["between"]) for mesh in meshes]
     g = _local(grid, np.concatenate([V for V, _ in meshes]))
     sl = g.slices_in(grid)
     inside, depth = body.inside[sl], body.depth[sl]
@@ -198,7 +231,10 @@ def _candidates(body, s):
     if s.min_thickness_mm:
         thin = occ & ~voxel.grown(voxel.opened(occ, voxel.ball(s.min_thickness_mm / 2000 / H)), 2)
         occ |= grow_inward(thin, depth, s.min_thickness_mm / 1000 - 2 * H) & inside
-    if s.generate:
+        occ = shaping.sealed(occ) & inside
+    if s.down_to:
+        occ &= (g.centers(1) > s.down_to / 1000)[:, None]
+    if s.generate and not _goes_on_as_sheet(s):
         return g, np.empty(0, np.int64), np.empty(0), occ
     raw = occ if s.id in generate.RAW else None
     if s.beside:
@@ -216,11 +252,9 @@ def _restore(label, dist, cover, number, at, d):
     available = np.zeros(label.shape, bool)
     rim = np.maximum(source[lost], -H)
     available[where] = rim - cover[label[where]] <= dist[where]
-    strand = _strand(label == number, available)
-    label[strand] = number
-    take = strand[where]
-    dist.flat[at[lost][take]] = d[lost][take]
-    return np.count_nonzero(take)
+    owned = label == number
+    strand = _strand(owned, available)
+    return owned | strand, np.count_nonzero(strand)
 
 
 def _strand(owned, source):
@@ -245,7 +279,7 @@ def _strand(owned, source):
 
 def _spread(body, s):
     reach = s.grow_mm / 1000 / H
-    near = body.window(*_window(body, (s.id,), (reach + 2) * H))
+    near = body.window(*shaping.window(body, (s.id,), (reach + 2) * H))
     own = near.mask(s.id)
     free = (near.label == 0) & near.inside & (voxel.distance(own, reach + 1) < reach)
     filled, room = own, own | free
@@ -267,18 +301,12 @@ def _join(occ, part, reach):
     occ[block] |= (off <= apart + 1) & (apart * H <= reach)
 
 
-def _window(body, ids, margin):
-    lo, hi = bounds(body.mask(*ids))
-    pad = int(round(margin / H))
-    return np.maximum(lo - pad, 0), np.minimum(hi + pad, body.label.shape)
-
-
 def _thicken(occ, depth, need):
     thin = occ & ~voxel.grown(voxel.opened(occ, voxel.ball(need / 2)), 2)
     return occ | grow_inward(thin, depth, (need - 1) * H)
 
 
-def _surface(body, s, box):
+def _field(body, s, box):
     grid, label, solid = body.grid, body.label, body.solid
     shape = label.shape
     if s.id in solid:
@@ -291,10 +319,11 @@ def _surface(body, s, box):
         if box is None:
             raise RuntimeError(f"{s.id} owns no voxels")
         lo, hi = np.array([b.start for b in box]), np.array([b.stop for b in box])
-    pad = 6
+    pad = PAD
     lo = np.maximum(lo - pad, 0)
     hi = np.minimum(hi + pad, shape)
-    if not s.paired:
+    joined = not s.paired or s.meets
+    if joined:
         hi[0] = shape[0]
     block = tuple(slice(a, b) for a, b in zip(lo, hi))
     g = voxel.Grid(tuple(int(v) for v in np.add(grid.lo, lo)), tuple(int(v) for v in hi - lo), H)
@@ -302,8 +331,10 @@ def _surface(body, s, box):
         region = voxel.crop(mask, solid_grid, g)
     else:
         region = label[block] == body.index[s.id]
+    if s.laps:
+        region = shaping.lapped(region, label[block] == body.index[s.laps["under"]], s.laps["mm"] / 1000 / H)
     occ = _thicken(region, body.depth[block], MIN_VOXELS + 2 * (max(s.smooth, SMOOTH) - SMOOTH))
-    if s.paired:
+    if not joined:
         if hi[0] == shape[0]:
             occ[-1] = False
         occ = np.pad(occ, pad, constant_values=False)
@@ -311,17 +342,45 @@ def _surface(body, s, box):
     else:
         occ = np.concatenate([occ, occ[::-1]], axis=0)
         occ = np.pad(occ, ((0, 0), (pad, pad), (pad, pad)), constant_values=False)
+        occ = shaping.bridged(occ) if s.meets else occ
         g = voxel.Grid((g.lo[0], g.lo[1] - pad, g.lo[2] - pad), occ.shape, H)
     extra = max(s.smooth - SMOOTH, 0) * H * 0.35
     smooth = max(s.smooth, SMOOTH)
-    V, F = voxel.mesh(voxel.sdf(occ, H, smooth, *2 * [voxel.felt(smooth)]), g, level=SURFACE_OFFSET + extra)
-    return meshops.drop_debris(V, F, min_area_fraction=0.02)
+    return voxel.sdf(occ, H, smooth, *2 * [voxel.felt(smooth)]), g, SURFACE_OFFSET + extra
 
 
-def simplify(s, V, F):
+def _dense(field, grid, level):
+    return meshops.drop_debris(*voxel.mesh(field, grid, level=level), min_area_fraction=0.03)
+
+
+def _surface(s, field, grid, level, bends):
+    field = holes.mended(field, level, grid.h, s.hole_mm / 1000 or HOLE, s.torn_mm / 1000)
+    dense = _dense(field, grid, level)
+    V, F = _even_surface(s, field, grid, level, bends, dense)
+    if (found := holes.through(V, F)) and found > (before := holes.through(*dense)):
+        raise RuntimeError(f"{s.id} has {found} holes, {before} in the lattice")
+    return V, F
+
+
+def _even_surface(s, field, grid, level, bends, dense):
+    even = evened.along_rims(field, grid, level, *dense)
+    rough = _dense(evened.rippled(even, grid, level), grid, level)
+    V, F = simplify(s, *rough, BEFORE_SPLITS * meshops.area(*dense))
+    if meshops.edge_stats(F)[1]:
+        V, F = closed.unpinned(V, F)
+    surface = evened.Surface(even, grid, level)
+    V = V + evened.ripple(*V.T)[:, None] * surface.normals(V)
+    V, F = evened.short(V, F, surface, s.edge_mm / 1000 or evened.SPLIT)
+    if not s.meets:
+        return evened.finer(*evened.settled(V, F, surface, np.zeros(len(V), bool)), surface, bends)
+    V, F = evened.lined(*evened.half(V, F), -SEAM)
+    return closed.capped(*evened.settled(V, F, surface, V[:, 0] > -1.01 * SEAM))
+
+
+def simplify(s, V, F, area=None):
     from . import blender_ops
 
-    target = max(MIN_TRIS[s.layer], int(meshops.area(V, F) / (s.triangle_mm2 * 1e-6 or TRI_AREA[s.layer])))
+    target = max(MIN_TRIS[s.layer], int((area or meshops.area(V, F)) / (s.triangle_mm2 * 1e-6 or TRI_AREA[s.layer])))
     return blender_ops.decimate(V, F, target)
 
 
@@ -332,9 +391,12 @@ def _meshed(item):
     s, *voxels = item
     if not voxels:
         return [(p.key or s.id, *bone_mesh(s, p)) for p in s.parts]
-    folder, grid, index, solid, box = voxels
+    folder, grid, index, solid, box, bends = voxels
     body = Body(grid, dist=None, inside=None, index=index, solid=solid, **_attached(folder))
-    return [(s.id, *simplify(s, *_surface(body, s, box)))]
+    V, F = _surface(s, *_field(body, s, box), bends)
+    if meshops.edge_stats(F) != (0, 0):
+        raise RuntimeError(f"{s.id} is not a closed surface: open and pinched edges {meshops.edge_stats(F)}")
+    return [(s.id, V, F)]
 
 
 def bone_mesh(s, part):
@@ -359,10 +421,15 @@ def run(log=print):
             work.result()
 
 
+def _bends(s, skeleton):
+    places = [skeleton.positions[[skeleton.index(name + "_r") for name in bend["joints"]]] for bend in s.bends]
+    return [(at, bend["within_mm"] / 1000, bend["edge_mm"] / 1000) for at, bend in zip(places, s.bends)]
+
+
 def _build(log=print):
     from . import parting, rig
 
-    structures = catalog.load()
+    structures, skeleton = catalog.load(), rig.frame(log)
     shown = [s for s in structures if "full" in s.variants]
     with parallel.Pool() as pool, parallel.threads(2 * pool.workers) as waiting:
 
@@ -374,31 +441,55 @@ def _build(log=print):
         boxes = dict(zip(body.index, voxel.boxes(body.label, len(body.index))))
         soft = [s for s in shown if s.layer != "bones" and s.id in body.index and not _has_own_mesh(s)]
         with parallel.shared(label=body.label, depth=body.depth) as folder:
-            own = {s.id: ({s.id: body.index[s.id]}, {k: v for k, v in body.solid.items() if k == s.id}) for s in soft}
-            meshes |= meshed((s, folder, body.grid, *own[s.id], boxes[s.id]) for s in soft)
+            known = {s.id: {i: body.index[i] for i in (s.id, *([s.laps["under"]] if s.laps else []))} for s in soft}
+            own = {s.id: (known[s.id], {k: v for k, v in body.solid.items() if k == s.id}) for s in soft}
+            meshes |= meshed((s, folder, body.grid, *own[s.id], boxes[s.id], _bends(s, skeleton)) for s in soft)
             body.dist, body.depth, body.raw = None, None, {}
             made = _made(log)
             claim_made(body, made)
-            skeleton = rig.frame(log)
             ends = (skeleton.positions[skeleton.index(name)] for name in ("upper_arm_r", "forearm_r"))
             parted = parting.Parted(body, *ends)
             meshes = {sid: parts.result() for sid, parts in meshes.items()}
-    meshes |= {sid: [(sid, *mesh)] for sid, mesh in made.items()}
+    for sid, mesh in made.items():
+        meshes[sid] = [(sid, *meshops.merge([*(part[1:] for part in meshes.get(sid, ())), mesh]))]
     out = {}
     for s in shown:
         if s.id not in body.index:
             log(f"{s.id:32s} SKIPPED (no voxels)")
             continue
         out[s.id] = meshes[s.id]
+        if s.tucks:
+            ((key, V, F),), ((_, over, _),) = meshes[s.id], meshes[s.tucks["under"]]
+            out[s.id] = [(key, shaping.tucked(V, over, s.tucks["mm"] / 1000), F)]
         log(f"{s.id:32s} {len(out[s.id]):2d} part(s) {sum(len(F) for _, _, F in out[s.id]):6d} tris")
     save(body, parted.moved(out, log))
 
 
-def save(body, meshes):
-    BUILD.mkdir(exist_ok=True)
+def _unfold(s, V, F, meshes, ratio):
+    from .stretch import CONTACT
+
+    bones = [part[1:] for bone in s.unfold["hold"] for part in meshes[bone]]
+    support = tree.Surface(*meshops.merge(bones))
+    fixed = support.nearest(V)[2] < CONTACT
+    (part,) = s.parts
+    volume = ratio * meshops.volume(*source_mesh(part))
+    while True:
+        W = shaping.unfolded(V, F, fixed, volume, s.unfold["reach_mm"] / 1000, s.unfold["fair"])
+        gained = (support.nearest(W)[2] < CONTACT) & ~fixed
+        if not gained.any():
+            return W
+        fixed |= gained
+
+
+def save(body, meshes, ratios=None):
+    BUILD.mkdir(exist_ok=True, parents=True)
+    by_id = {s.id: s for s in catalog.load()}
     arrays = {}
     for sid, parts in meshes.items():
         for key, V, F in parts:
+            if by_id[sid].unfold:
+                arrays[f"{sid}|{key}|before"] = V
+                V = _unfold(by_id[sid], V, F, meshes, 1.0 if ratios is None else ratios[sid])
             arrays[f"{sid}|{key}|V"] = V
             arrays[f"{sid}|{key}|F"] = F
     savez(BUILD / "meshes.npz", arrays)

@@ -37,12 +37,13 @@ Until 2026-12-28 these files held all of that as well: [as they were](https://gi
 - [9. The shoulder moves as a chain, its muscles run between their attachments](09-shoulder-girdle.md)
 - [25. Pectineus is weighted by its distance from the hip](25-pectineus-at-the-hip-crease.md)
 - [31. The calf is handed over along the shin](31-calf-in-a-deep-knee-bend.md)
+- [69. The outer hamstring runs over the bent knee on a joint of its own](69-outer-hamstring-rides-over-the-knee.md)
 - [16. The shin turns about its own bone, the further the more the knee is bent](16-shin-rotation.md)
 - [29. An arm's angles mean the same with and without load](29-shoulder-angles-ignore-load.md)
 - [38. The arm takes the blade's share behind the body](38-arm-behind-the-body.md)
 - [39. A joint range widens only for a case that needs it](39-ranges-widen-for-a-case.md)
 - [22. What a body can take is data](22-limits-of-a-pose-are-data.md)
-- [69. The limbs' muscles get their shape from volumes solved before a release](69-muscles-from-solved-volumes.md)
+- [70. The limbs' muscles get their shape from volumes solved before a release](70-muscles-from-solved-volumes.md)
 
 ## Poses, holds and clips
 

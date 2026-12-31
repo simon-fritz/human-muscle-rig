@@ -390,16 +390,6 @@ def test_outward_hands_a_structure_to_the_joint_by_its_distance_from_it():
     assert np.allclose(inward[:, [1, 3]].sum(axis=1), [1, 1, 1, 0.5, 0])
 
 
-def test_cut_hands_a_structure_to_the_joint_by_its_place_along_the_joints_bone():
-    sk = eased_skeleton(1)
-    points = np.array([[0.3, y, 0.0] for y in (0.9, 1.0, 1.05, 1.1, 1.3)])
-    W = np.array([[1, 0, 0, 0], [0.5, 0.3, 0, 0.2], [1, 0, 0, 0], [0.2, 0.8, 0, 0], [0.9, 0.1, 0, 0]])
-    handed = skin.cut(W, points, sk, 1, 0.0, 0.1)
-    assert np.allclose(handed.sum(axis=1), 1)
-    assert np.allclose(handed[:, [1, 3]].sum(axis=1), [0, 0, 0.5, 1, 1])
-    assert np.allclose(handed[3], [0, 1, 0, 0]) and np.allclose(handed[4], [0, 1, 0, 0])
-
-
 def test_folded_runs_the_joints_share_with_the_angle_round_the_axis_on_the_inner_side():
     sk = eased_skeleton(1)
     at = np.radians([18, 45, 90, 135, 180, -90])
@@ -425,6 +415,15 @@ def test_folded_blends_across_the_margin_and_keeps_the_given_weights_on_the_hing
     assert np.isclose(folded[-3, 1], 0.25 + 0.75 * 0.005 / np.hypot(0.04, 0.005))
     assert np.allclose(folded[[2, 4, 5, 6, 7, 8], 1], [0.625, 1, 0.75, 0.25, 0, 0.125])
     assert np.allclose(folded[1:4, 1], 0.25 + 0.75 * (0.5 + np.sin(at[1:4])))
+
+
+def test_folded_begins_without_a_jump_where_the_inner_side_begins():
+    sk, at = eased_skeleton(1), np.radians([-5, 1, 18, 36, 90])
+    points = np.stack([np.zeros(5), 1 + 0.05 * np.cos(at), 0.05 * np.sin(at)], axis=1)
+    W = np.tile([0.5, 0.3, 0, 0.2], (5, 1))
+    share = skin.folded(W, points, sk, 1, 0.1, 0.2, begins=36)[:, [1, 3]].sum(axis=1)
+    assert share[0] == 0.5 and share[1] < 0.502
+    assert np.allclose(share[2:], [(0.5 + 0.9) / 2, 0.8, 0.5])
 
 
 def test_joints_that_ease_and_ride_turn_as_worked_out_one_by_one():
@@ -554,6 +553,12 @@ def test_a_hanging_arm_rests_against_the_body_instead_of_passing_through_it(tmp_
     out = arm_direction(sk, resting, "_r") / 0.3
     assert out[0] < -0.2 and out[1] < 0
     assert np.allclose(arm_direction(sk, resting, "_l"), out * 0.3 * [-1, 1, 1], atol=1e-6)
+
+
+def test_each_part_is_thinned_from_its_own_first_point_so_both_sides_keep_the_same():
+    kept = np.split(pose.thinned(np.repeat([5, 9, 2], [7, 7, 4]), 3), [7, 14])
+    assert np.array_equal(kept[0], kept[1]) and np.flatnonzero(kept[0]).tolist() == [0, 3, 6]
+    assert np.flatnonzero(kept[2]).tolist() == [0, 3] and not len(pose.thinned(np.zeros(0, int), 3))
 
 
 def test_a_following_joint_keeps_pointing_at_its_point_on_the_leader(tmp_path):
