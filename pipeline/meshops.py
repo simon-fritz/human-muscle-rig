@@ -1,6 +1,7 @@
 import numpy as np
 
 from . import graph, native
+from .tree import Tree
 
 
 def _kernel(name):
@@ -93,9 +94,15 @@ def volume(V, F):
 
 
 def edges_of(F):
-    E = np.sort(np.stack([F, np.roll(F, -1, axis=1)], axis=2).reshape(-1, 2), axis=1)
-    first, which = unique_rows(E)
-    return E[first], which.reshape(-1, 3)
+    edges, which = np.empty((3 * len(F), 2), np.int64), np.empty((len(F), 3), np.int64)
+    many = _kernel("edges_of")(_whole(F), edges, which)
+    return edges[:many].astype(F.dtype), which
+
+
+def edge_counts(F):
+    out = np.zeros(3, np.int64)
+    _kernel("edge_counts")(_whole(F), out)
+    return tuple(out.tolist())
 
 
 def refine(V, F, inside):
@@ -197,12 +204,8 @@ def on_triangles(P, T):
 
 
 def onto(P, V, F, N=None, around=28, aside=0.02):
-    from scipy.spatial import cKDTree
-
-    from . import native
-
     T, k = V[F], min(around, len(F))
-    which = cKDTree(T.mean(1)).query(P, k=k)[1].reshape(-1)
+    which = Tree(T.mean(1)).query(P, k=k)[1].reshape(-1)
     if N is not None:
         n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
@@ -237,7 +240,10 @@ def shell_faces(F):
 
 
 def drop_debris(V, F, min_area_fraction=0.002):
-    labels = components(F, len(V))
+    many, part = graph.parts(len(V), F[:, :2], F[:, 1:])
+    if many == 1:
+        return V, F
+    labels = part[F[:, 0]]
     areas = np.bincount(labels, weights=face_areas(V, F))
     keep = areas >= areas.max() * min_area_fraction
     return compact(V, F.compress(keep[labels], axis=0))
@@ -252,9 +258,7 @@ def orient_outward(V, F):
 
 
 def edge_stats(F):
-    out = np.zeros(2, np.int64)
-    _kernel("edge_counts")(_whole(F), out)
-    return tuple(out.tolist())
+    return edge_counts(F)[1:]
 
 
 def vertex_normals(V, F):
