@@ -65,6 +65,9 @@ def main():
         help="all, verify: also run the Blender checks (reference renders, glTF import); motion, space: render",
     )
     args = parser.parse_args()
+    from . import rust
+
+    rust.version()
     if args.stage in ("motion", "carry"):
         if len(args.path) != 1:
             parser.error("a single path goes with the stages motion and carry")
