@@ -2,7 +2,6 @@ import functools
 import pickle
 
 import numpy as np
-from scipy import ndimage
 
 from . import bp3d, catalog, ear, eyes, generate, kept, meshops, older, parallel, sheets, voxel
 from .lattice import SKIN, SURFACE_OFFSET, Body, H, bounds, grow_inward, part_mesh, savez
@@ -225,20 +224,22 @@ def _restore(label, dist, cover, number, at, d):
 
 
 def _strand(owned, source):
-    part, count = ndimage.label(owned)
+    part, count = voxel.labelled(owned)
     if count < 2:
         return np.zeros_like(owned)
     a, b = np.argsort(-np.bincount(part.ravel())[1:], kind="stable")[:2] + 1
     lost = source & ~owned
-    box = ndimage.find_objects(lost, 1)[0]
-    if box is None:
+    coords = np.nonzero(lost)
+    if not len(coords[0]):
         return lost
-    near = tuple(slice(max(0, span.start - 1), span.stop + 1) for span in box)
-    part, here = part[near], lost[near]
-    across = ndimage.binary_dilation(part == a) & here
-    reached = ndimage.binary_propagation(across, mask=here)
-    shared = ndimage.binary_dilation(part == b) & reached
-    lost[near] = ndimage.binary_propagation(shared, mask=reached)
+    near = tuple(slice(max(0, v.min() - 1), v.max() + 2) for v in coords)
+    part = part[near]
+    islands, n = voxel.labelled(lost[near])
+    left, right = np.zeros((2, n + 1), bool)
+    left[islands[voxel.grown(part == a)]] = True
+    right[islands[voxel.grown(part == b)]] = True
+    left[0] = False
+    lost[near] = (left & right)[islands]
     return lost
 
 
@@ -247,7 +248,9 @@ def _spread(body, s):
     near = body.window(*_window(body, (s.id,), (reach + 2) * H))
     own = near.mask(s.id)
     free = (near.label == 0) & near.inside & (voxel.distance(own, reach + 1) < reach)
-    filled = ndimage.binary_dilation(own, iterations=round(1.5 * reach), mask=own | free)
+    filled, room = own, own | free
+    for _ in range(round(1.5 * reach)):
+        filled = filled | (voxel.grown(filled) & room)
     near.claim(s.id, voxel.opened(filled, voxel.ball(1)))
 
 
@@ -255,9 +258,13 @@ def _join(occ, part, reach):
     lo, hi = bounds(part)
     pad = int(np.ceil(reach / H))
     block = tuple(slice(max(a - pad, 0), b + pad) for a, b in zip(lo, hi))
-    ends = [ndimage.distance_transform_edt(~m[block], return_indices=True) for m in (occ, part)]
-    apart = np.linalg.norm(ends[0][1] - ends[1][1], axis=0)
-    occ[block] |= (ends[0][0] + ends[1][0] <= apart + 1) & (apart * H <= reach)
+    solids = [m[block] for m in (occ, part)]
+    if not solids[0].any():
+        return
+    off = sum(voxel.distance(solid) for solid in solids)
+    near, far = (np.stack(np.unravel_index(voxel.nearest(solid), solid.shape)) for solid in solids)
+    apart = np.linalg.norm(near - far, axis=0)
+    occ[block] |= (off <= apart + 1) & (apart * H <= reach)
 
 
 def _window(body, ids, margin):
@@ -364,7 +371,7 @@ def _build(log=print):
 
         meshes = meshed((s,) for s in shown if s.layer == "bones")
         body = build_body(structures, log)
-        boxes = dict(zip(body.index, ndimage.find_objects(body.label, max_label=len(body.index))))
+        boxes = dict(zip(body.index, voxel.boxes(body.label, len(body.index))))
         soft = [s for s in shown if s.layer != "bones" and s.id in body.index and not _has_own_mesh(s)]
         with parallel.shared(label=body.label, depth=body.depth) as folder:
             own = {s.id: ({s.id: body.index[s.id]}, {k: v for k, v in body.solid.items() if k == s.id}) for s in soft}

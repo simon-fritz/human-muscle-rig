@@ -6,7 +6,7 @@ from functools import partial
 
 import numpy as np
 
-from . import bake, build, kept, limits, meshops, parallel, pose, rays, stretch, tables, verify
+from . import bake, build, judged, kept, limits, meshops, parallel, pose, stretch, tables, verify
 from .checks import body
 from .paths import BUILD, RIG
 
@@ -137,9 +137,11 @@ class Judge:
     def __init__(self, rigged, light, paths):
         sk = rigged.skeleton
         self.skeleton, self.motion = sk, pose.Motion(sk, [])
-        self.contacts, self.limbs = verify.Contacts(rigged), verify.Limbs(rigged, light)
-        self.faces, self.skin = body.Faces(rigged), pose.Surface(rigged)
-        self.paths, self.rest = paths, stretch.lengths_at_rest(sk, paths)
+        surface = pose.Surface(rigged)
+        figure = judged.Figure(surface)
+        self.contacts, self.faces = (kind(rigged, surface, figure) for kind in (body.Contacts, body.Faces))
+        self.limbs = body.Limbs(rigged, light, surface, figure)
+        self.paths = paths
         self.name = {i.cell: i.id for i in rigged.instances}
         self.regions = {}
 
@@ -150,9 +152,9 @@ class Judge:
         out, faces, names = {}, self.faces, tuple(names)
         if names not in self.regions:
             self.regions[names] = {name: faces.between(sk.limb(sk.index(name))) for name in names}
-        judged = faces.of(q)
-        *whole, volume = faces.shares(judged)
-        around = {name: faces.shares(judged, own) for name, own in self.regions[names].items()}
+        found = faces.of(q)
+        *whole, volume = faces.shares(found)
+        around = {name: faces.shares(found, own) for name, own in self.regions[names].items()}
         for k, kind in enumerate(("distorted", "flipped")):
             out[kind] = (whole[k], "")
             worst = max(around, key=lambda name: around[name][k])
@@ -160,17 +162,15 @@ class Judge:
         low, high = min(volume, key=volume.get), max(volume, key=volume.get)
         out["volume low"] = (volume[low], self.name.get(low, f"cell {low}"))
         out["volume high"] = (volume[high], self.name.get(high, f"cell {high}"))
-        back, hit, _ = rays.see_through(self.skin.posed(matrices), self.skin.faces, fronts=False)
+        ((back, hit),) = self.faces.figure.seen_through(matrices[None]).tolist()
         out["see-through"] = (back / max(hit, 1), "")
-        bad = self.contacts.crossed(q) > verify.CROSSING
+        bad = self.contacts.crossed(q)
         top = body.most_crossed(self.contacts, bad)
         out["crossing"] = (bad.mean(), f"{self.name[int(top[0])]} through {self.name[int(top[1])]}" if top else "")
         for part, (k, depth) in body.deepest(self.limbs, self.limbs(matrices[None])[0]).items():
             cell = int(self.limbs.cell[self.limbs.points[k]])
             out[f"trunk {part}"] = (depth, self.name.get(cell, "") if depth > 0 else "")
-        frames = stretch.Frames(sk, q, world)
-        ratios = [stretch.length(sk, p, frames=frames) / r for p, r in zip(self.paths.values(), self.rest)]
-        ids = list(self.paths)
+        ids, ratios = zip(*stretch.ratios(sk, self.paths, q).items())
         out["stretch low"] = (min(ratios), ids[int(np.argmin(ratios))])
         out["stretch high"] = (max(ratios), ids[int(np.argmax(ratios))])
         return out
@@ -344,7 +344,7 @@ def close_up(m, q, root, where, fallback):
         return pose.world_matrices(sk, q, root)[sk.index(where if where in sk.names else fallback), :3, 3], bake.VIEW
     P, N = [], []
     for layer in m.layers.values():
-        V = pose.skinned(layer, matrices)
+        V = pose.skin(layer.V.astype(np.float64), layer.joints, layer.weights, matrices)
         mine = layer.cell == cell
         if mine.any():
             P.append(V[mine])
